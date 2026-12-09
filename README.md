@@ -1,4 +1,4 @@
-# sfos-sim-mac
+# SFOSSimulatorMac
 
 **Sailfish OS on your M-series Mac. Like the iOS Simulator, but for Jolla phones, and built for AI coding agents.**
 
@@ -19,7 +19,7 @@ I built it for the London Sailfish hack day (16 January 2027), where most people
 ## Quick start
 
 ```sh
-git clone https://github.com/Shimku/sfos-sim-mac.git && cd sfos-sim-mac
+git clone https://github.com/Shimku/SFOSSimulatorMac.git && cd SFOSSimulatorMac
 ./setup.sh                 # once: 10 to 12 minutes, builds everything on your Mac
 sfsim selftest             # about a minute, should say 19 passed, 0 failed
 sfsim new "My App"         # a working starter app, with AGENTS.md and MCP config

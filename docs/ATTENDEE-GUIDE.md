@@ -7,8 +7,8 @@ You get a Sailfish OS phone simulator on your Mac (like Xcode's iPhone simulator
 You need a Mac with an M1, M2, M3 or M4 chip and macOS 14 or newer, [Homebrew](https://brew.sh), and about 12 GB of free disk.
 
 ```sh
-git clone https://github.com/Shimku/sfos-sim-mac.git ~/sfos-sim-mac
-~/sfos-sim-mac/setup.sh
+git clone https://github.com/Shimku/SFOSSimulatorMac.git ~/SFOSSimulatorMac
+~/SFOSSimulatorMac/setup.sh
 ```
 
 Setup downloads Sailfish OS from Jolla's servers, asks you to accept Jolla's Sailfish OS terms, and builds the simulator on your Mac. When it says **Done**, check everything works:
