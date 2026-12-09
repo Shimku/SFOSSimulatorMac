@@ -1,0 +1,5 @@
+[desktop/sailfish/silica]
+theme_pixel_ratio=1.25
+theme_icon_subdir='z1.25'
+# first-use hints ("Swipe from the outside...") get in the way of app development
+hints_enabled=false

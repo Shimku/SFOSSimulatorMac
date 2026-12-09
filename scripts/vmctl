@@ -1,0 +1,24 @@
+#!/bin/bash
+# Helpers for the running Sailfish VM.
+#   vmctl shot OUT.png | tap X Y | swipe X1 Y1 X2 Y2 [ms] | key K   (via QMP)
+#   vmctl mon "command"    raw HMP monitor command
+#   vmctl ssh [cmd]        ssh as root (dev key)
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+SOCK="/tmp/sfsim-$(id -u)/monitor.sock"
+mon() { python3 -I - "$SOCK" "$1" <<'PY'
+import socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.2); s.recv(65536)
+s.send((sys.argv[2]+"\n").encode()); time.sleep(0.15)
+try:
+    s.settimeout(0.5); print(s.recv(65536).decode(errors='replace'))
+except Exception: pass
+PY
+}
+QMP="/tmp/sfsim-$(id -u)/qmp.sock"
+case "$1" in
+  shot|tap|swipe|key) op=$1; shift; exec python3 "$HERE/scripts/qmp.py" "$QMP" $op "$@" ;;
+  mon) mon "$2" ;;
+  sh) shift; exec python3 "$HERE/scripts/serial.py" "/tmp/sfsim-$(id -u)/serial.sock" "$*" ;;
+  ssh) shift; exec ssh -q -i "$HERE/work/keys/id_ed25519" -p "${SSH_PORT:-2223}" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 root@127.0.0.1 "$@" ;;
+  *) echo "usage: vmctl shot OUT.png | tap X Y | swipe X1 Y1 X2 Y2 [ms] | key K | mon CMD | ssh [CMD]" ;;
+esac

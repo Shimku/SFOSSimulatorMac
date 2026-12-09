@@ -1,0 +1,12 @@
+[Unit]
+Description=Let defaultuser write to the shared folder root
+Requires=home-defaultuser-Shared.mount
+After=home-defaultuser-Shared.mount
+
+[Service]
+Type=oneshot
+# The share uses mapped-xattr, so this ownership is stored as an xattr on the Mac side only
+ExecStart=/bin/chown 100000:100000 /home/defaultuser/Shared
+
+[Install]
+WantedBy=multi-user.target

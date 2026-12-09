@@ -1,0 +1,4 @@
+#!/bin/bash
+# ssh into the builder VM
+HERE="$(cd "$(dirname "$0")/.." && pwd)"
+exec ssh -q -i "$HERE/work/keys/id_ed25519" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o ServerAliveInterval=30 builder@127.0.0.1 "$@"

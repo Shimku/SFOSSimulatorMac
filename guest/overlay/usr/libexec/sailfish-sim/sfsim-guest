@@ -1,0 +1,333 @@
+#!/usr/bin/python3
+"""In-simulator helper for sfsim (runs inside Sailfish OS).
+
+  sfsim-guest launch APPID          start an installed app the way the launcher does
+  sfsim-guest stop APPID            close it
+  sfsim-guest running APPID         exit 0 if it runs
+  sfsim-guest logs APPID [N]        the app's log lines since it was last launched
+  sfsim-guest lint DIR              qmllint every .qml file below DIR (ES5/Qt 5.6 syntax)
+  sfsim-guest docs QUERY            search the Silica/Sailfish reference docs on this device
+  sfsim-guest doc PAGE              print one reference page as text
+  sfsim-guest apps                  list installed apps (desktop files)
+  sfsim-guest icons [WORDS]         theme icon names for image://theme/...
+"""
+import glob
+import html
+import os
+import re
+import sqlite3
+import subprocess
+import sys
+import time
+import zlib
+
+SESSION_ENV = {
+    "XDG_RUNTIME_DIR": "/run/user/100000",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/100000/dbus/user_bus_socket",
+}
+STATE = "/tmp/sfsim-launch-%s"
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, **kw)
+
+
+def as_user(cmd, detach=False):
+    """Run cmd as defaultuser inside the graphical session.
+    detach: do not wait or hold our stdout (launched apps would keep ssh open)."""
+    env = dict(os.environ, **SESSION_ENV)
+    argv = ["su", "defaultuser", "-c", cmd] if os.getuid() == 0 else ["sh", "-c", cmd]
+    if detach:
+        subprocess.Popen(argv, env=env, cwd="/home/defaultuser", stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return subprocess.CompletedProcess(argv, 0)
+    return run(argv, env=env, cwd="/home/defaultuser")
+
+
+def desktop_file(appid):
+    path = "/usr/share/applications/%s.desktop" % appid
+    if not os.path.exists(path):
+        sys.exit("no such app: %s (no %s)" % (appid, path))
+    return path
+
+
+def pids(appid):
+    """PIDs of processes running this app (C++ binary or sailfish-qml APPID)."""
+    out = []
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            argv = open(d + "/cmdline", "rb").read().split(b"\0")
+        except OSError:
+            continue
+        argv = [a.decode(errors="replace") for a in argv if a]
+        if not argv:
+            continue
+        exe = os.path.basename(argv[0])
+        if exe == appid or (exe == "sailfish-qml" and appid in argv[1:]) or \
+           any(os.path.basename(a) == appid for a in argv[1:2]) and "invoker" not in exe:
+            out.append(int(os.path.basename(d)))
+    return out
+
+
+def _wrappers(appid):
+    """Sandbox wrappers and launchers belonging to the app (firejail, invoker)."""
+    out = []
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            args = open(d + "/cmdline", "rb").read().split(b"\0")
+        except OSError:
+            continue
+        args = [x.decode(errors="replace") for x in args if x]
+        if not args:
+            continue
+        exe = os.path.basename(args[0])
+        if (exe == "firejail" and ("--template=ApplicationName:%s" % appid) in args) or \
+           (exe == "invoker" and ("--id=%s" % appid) in args):
+            out.append(int(os.path.basename(d)))
+    return out
+
+
+def stop(appid):
+    for sig in (15, 9):
+        for pid in pids(appid) + _wrappers(appid):
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        for _ in range(30):
+            if not pids(appid) and not _wrappers(appid):
+                return
+            time.sleep(0.1)
+
+
+def launch(appid):
+    path = desktop_file(appid)
+    stop(appid)
+    # answer the first-launch permission prompt in advance, as `sfsim run` does
+    if any(l.startswith("[X-Sailjail]") for l in open(path, errors="replace")):
+        approve(appid, quiet=True)
+    t0 = time.time()
+    with open(STATE % appid, "w") as f:
+        f.write(str(t0))
+    # Start it the way the launcher does (invoker, which also applies the sailjail sandbox),
+    # minus the single-instance check: with several sandboxed QML apps that check mistakes
+    # one sailfish-qml app for another and the new one never opens.
+    exe, kind = None, "silica-qt5"
+    for line in open(path, errors="replace"):
+        if line.startswith("Exec="):
+            exe = line.split("=", 1)[1].strip()
+        elif line.startswith("X-Nemo-Application-Type="):
+            kind = line.split("=", 1)[1].strip()
+    if not exe:
+        sys.exit("launch failed: no Exec= line in " + path)
+    # Jolla's own apps say "sailjail -p NAME.desktop /usr/bin/app": invoker applies the
+    # sandbox itself, so drop the wrapper; drop field codes like %U as well
+    argv = [a for a in exe.split() if not re.match(r"^%[a-zA-Z]$", a)]
+    if os.path.basename(argv[0]) == "sailjail":
+        argv = argv[1:]
+        while argv and argv[0].startswith("-"):
+            argv = argv[(2 if argv[0] in ("-p", "--profile") else 1):]
+    if not argv:
+        sys.exit("launch failed: cannot read Exec= in " + path)
+    if not argv[0].startswith("/"):
+        argv[0] = "/usr/bin/" + argv[0]
+    import shlex
+    r = as_user("invoker -n --type=%s --id=%s %s" % (shlex.quote(kind), shlex.quote(appid),
+                                                   " ".join(shlex.quote(a) for a in argv)), detach=True)
+    if r.returncode != 0:
+        sys.exit("launch failed: invoker exit %d" % r.returncode)
+    for _ in range(150):
+        p = pids(appid)
+        if p:
+            with open(STATE % appid, "w") as f:
+                f.write("%s %s" % (t0, " ".join(map(str, p))))
+            print("launched %s (pid %s)" % (appid, p[0]))
+            return
+        time.sleep(0.1)
+    print("launch requested for %s, but no process yet; check: sfsim logs" % appid)
+
+
+IGNORE = re.compile(r"Could not find any zN.M subdir|libEGL warning|MESA-LOADER|Booster: chdir|"
+                    r"Running on a software rasterizer|QtCompositor|ssusysinfo|Got library name")
+
+
+def logs(appid, n=200, follow=False):
+    """Messages from the app's processes since it was last launched (QML errors, console.log,
+    Python errors), plus booster lines about those processes exiting or crashing."""
+    import json
+    since, app_pids = None, set()
+    try:
+        parts = open(STATE % appid).read().split()
+        since = float(parts[0])
+        app_pids = set(parts[1:])
+    except (OSError, ValueError, IndexError):
+        pass
+    app_pids |= set(str(p) for p in pids(appid))
+    cmd = ["journalctl", "--no-pager", "-o", "json"]
+    cmd += ["--since", time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since - 1))] if since else ["-n", "5000"]
+    if follow:
+        cmd += ["-f"]
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+    out = []
+    for raw in p.stdout:
+        try:
+            e = json.loads(raw)
+        except ValueError:
+            continue
+        msg = e.get("MESSAGE", "")
+        if isinstance(msg, list):
+            msg = bytes(msg).decode(errors="replace")
+        pid = e.get("_PID", "")
+        mine = pid in app_pids or any(("pid=%s)" % ap) in msg or ("pid %s " % ap) in msg for ap in app_pids)
+        if not app_pids:  # never launched through sfsim: fall back to the process name
+            mine = appid[-15:] in (e.get("SYSLOG_IDENTIFIER", ""), e.get("_COMM", ""))
+        if mine and not IGNORE.search(msg):
+            if follow:
+                print(msg, flush=True)
+            else:
+                out.append(msg)
+    for l in out[-n:]:
+        print(l)
+
+
+def lint(d):
+    files = sorted(glob.glob(os.path.join(d, "**", "*.qml"), recursive=True))
+    bad = 0
+    for f in files:
+        r = run(["/usr/lib64/qt5/bin/qmllint", f], env=dict(os.environ, QT_LOGGING_TO_CONSOLE="1"))
+        out = (r.stdout + r.stderr).strip()
+        if r.returncode != 0 or out:
+            bad += 1
+            # "[W] unknown:0 - /build/dir/qml/x.qml:56 : msg"  ->  "qml/x.qml:56: msg"
+            base = os.path.dirname(os.path.abspath(d)) + "/"
+            for line in (out or ("%s: qmllint failed" % f)).splitlines():
+                line = re.sub(r"^\[[A-Z]\] [^-]* - ", "", line).replace(base, "")
+                print(re.sub(r"(\.qml:\d+) : ", r"\1: ", line))
+    print("qmllint: %d file(s) checked, %d with problems" % (len(files), bad))
+    sys.exit(1 if bad else 0)
+
+
+# --- reference docs (Qt help .qch files are SQLite with zlib-compressed HTML) ---
+
+def qch_pages():
+    for qch in glob.glob("/usr/share/doc/**/*.qch", recursive=True):
+        try:
+            db = sqlite3.connect("file:%s?mode=ro" % qch, uri=True)
+            for name, data in db.execute(
+                    "select f.Name, d.Data from FileNameTable f join FileDataTable d on f.FileId=d.Id"):
+                if name.endswith(".html"):
+                    yield os.path.basename(qch), name, bytes(data)
+        except sqlite3.Error:
+            continue
+
+
+def html_text(data):
+    h = zlib.decompress(data[4:]).decode("utf-8", "replace")
+    h = re.sub(r"(?s)<(script|style)[^>]*>.*?</\1>", " ", h)
+    title = re.search(r"(?s)<title>(.*?)</title>", h)
+    title = html.unescape(title.group(1)).strip() if title else ""
+    h = re.sub(r"(?s)<head>.*?</head>", " ", h)
+    h = re.sub(r"<(br|p|div|h[1-6]|li|tr|pre)[^>]*>", "\n", h)
+    t = html.unescape(re.sub(r"<[^>]+>", "", h))
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n\s*\n+", "\n", t).strip()
+    # drop the page's navigation header: start at the type heading ("PullDownMenu QML Type")
+    head = title.split("|")[0].strip()
+    i = t.find("\n" + head + "\n")
+    if i != -1:
+        t = t[i + 1:]
+    return title, t
+
+
+def docs(query):
+    words = [w.lower() for w in re.findall(r"\w+", query)]
+    hits = []
+    for qch, name, data in qch_pages():
+        if name.endswith("-members.html"):
+            continue
+        title, text = html_text(data)
+        low = text.lower()
+        tl = (title + " " + name).lower()
+        score = sum(10 for w in words if w in tl) + sum(min(low.count(w), 5) for w in words)
+        if all(w in low or w in tl for w in words) and score:
+            hits.append((score, name, title, text))
+    hits.sort(key=lambda h: -h[0])
+    if not hits:
+        print("no matches for %r" % query)
+        return
+    for score, name, title, text in hits[:8]:
+        i = text.rfind("Detailed Description")
+        first = re.sub(r"\s+", " ", text[i + 21:i + 400] if i != -1 else text[:380]).strip()
+        print("== %s  [page: %s]\n%s\n" % (title, name, first))
+    print("Read a whole page with: sfsim doc PAGE")
+
+
+def doc(page):
+    page = page.lower()
+    for qch, name, data in qch_pages():
+        if name.lower() == page or name.lower().endswith("/" + page) or \
+           name.lower() == "qml-sailfishsilica-sailfish-silica-%s.html" % page:
+            title, text = html_text(data)
+            print(text)
+            return
+    sys.exit("no page %r (search first: sfsim docs WORDS)" % page)
+
+
+def icons(words):
+    """Theme icon names usable as "image://theme/NAME" (monochrome icons follow the theme colour)."""
+    d = "/usr/share/themes/sailfish-default/silica/z1.25/icons-monochrome"
+    names = sorted(set(os.path.splitext(f)[0] for f in os.listdir(d)))
+    names = [n for n in names if all(w.lower() in n for w in words)]
+    for size in ("icon-s-", "icon-m-", "icon-l-", "icon-splus-", "icon-cover-"):
+        group = [n for n in names if n.startswith(size)]
+        if group:
+            print("%s* (%d): %s" % (size, len(group), " ".join(group)))
+    print('use as: Image { source: "image://theme/icon-m-add" }  or  IconButton { icon.source: "image://theme/icon-m-add" }')
+
+
+def approve(appid, quiet=False):
+    """Grant the app the sandbox permissions its desktop file asks for (what tapping
+    Accept in the permission prompt does), so development launches are not interrupted."""
+    perms = []
+    for line in open(desktop_file(appid), errors="replace"):
+        if line.startswith("Permissions="):
+            perms = [p.strip() for p in line.split("=", 1)[1].replace(",", ";").split(";") if p.strip()]
+    base = ["dbus-send", "--system", "--print-reply", "--dest=org.sailfishos.sailjaild1",
+            "/org/sailfishos/sailjaild1"]
+    run(base + ["org.sailfishos.sailjaild1.SetGrantedPermissions", "uint32:100000", "string:" + appid,
+                "array:string:" + ",".join(perms)])
+    r = run(base + ["org.sailfishos.sailjaild1.SetLaunchAllowed", "uint32:100000", "string:" + appid, "int32:1"])
+    if not quiet:
+        print("approved %s: %s" % (appid, ", ".join(perms) or "(no permissions)") if r.returncode == 0 else r.stderr.strip())
+
+
+def apps():
+    for f in sorted(glob.glob("/usr/share/applications/*.desktop")):
+        name = ""
+        for line in open(f, errors="replace"):
+            if line.startswith("Name="):
+                name = line[5:].strip()
+                break
+        print("%-40s %s" % (os.path.basename(f)[:-8], name))
+
+
+def main(a):
+    if len(a) < 1:
+        sys.exit(__doc__)
+    c = a[0]
+    if c == "launch": launch(a[1])
+    elif c == "stop": stop(a[1])
+    elif c == "running": sys.exit(0 if pids(a[1]) else 1)
+    elif c == "logs": logs(a[1], int(a[2]) if len(a) > 2 else 200)
+    elif c == "follow": logs(a[1], follow=True)
+    elif c == "lint": lint(a[1])
+    elif c == "docs": docs(" ".join(a[1:]))
+    elif c == "doc": doc(a[1])
+    elif c == "apps": apps()
+    elif c == "approve": approve(a[1])
+    elif c == "icons": icons(a[1:])
+    else: sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

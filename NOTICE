@@ -1,0 +1,15 @@
+sfos-sim-mac
+Copyright 2026 Nikita Shimkus
+
+Licensed under the Apache License, Version 2.0 (see LICENSE). The project templates in
+templates/ are licensed under MIT No Attribution (see templates/LICENSE).
+
+This is an unofficial community project. It is not affiliated with, endorsed by or
+supported by Jolla. "Sailfish", "Sailfish OS" and "Jolla" are trademarks of Jollyboys Ltd
+and are used only to describe compatibility.
+
+This repository contains no Jolla software, images or artwork. setup.sh downloads Sailfish
+OS packages and the Sailfish SDK target from Jolla's public servers onto the user's own
+computer. That software remains under Jolla's own terms (the Sailfish OS Terms of Use and
+the Sailfish SDK developer agreement), which the user must read and accept. Do not
+redistribute the images it builds.

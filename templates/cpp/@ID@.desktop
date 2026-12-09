@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=@NAME@
+Icon=@ID@
+Exec=@ID@
+X-Nemo-Application-Type=silica-qt5
+
+[X-Sailjail]
+Permissions=Internet
+OrganizationName=@ORG@
+ApplicationName=@ID@

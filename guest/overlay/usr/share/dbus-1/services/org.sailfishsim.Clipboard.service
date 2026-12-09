@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.sailfishsim.Clipboard
+Exec=/bin/false
+SystemdService=sfsim-clipboard.service

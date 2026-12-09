@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run on Sailfish simulator",
+      "type": "shell",
+      "command": "@SFSIM@ run",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Live QML reload",
+      "type": "shell",
+      "command": "@SFSIM@ watch",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run on phone",
+      "type": "shell",
+      "command": "@SFSIM@ phone run",
+      "problemMatcher": []
+    },
+    {
+      "label": "App log",
+      "type": "shell",
+      "command": "@SFSIM@ logs -f",
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

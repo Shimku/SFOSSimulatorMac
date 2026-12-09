@@ -1,0 +1,547 @@
+#!/bin/bash
+# sfsim: the Sailfish OS simulator for Apple Silicon Macs.
+#
+# Simulator
+#   sfsim start [--headless]        boot it (ready in about 10 s); --headless: no window
+#   sfsim stop | status | reset     shut down | is it up? | wipe back to the clean image
+#
+# Your app
+#   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
+#   sfsim run [DIR]                 check, build, install and launch the app in DIR (default .)
+#   sfsim watch [DIR]               live QML: saving a .qml file restarts the app with it
+#   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following)
+#   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
+#   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
+#   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
+#
+# Driving the phone (also what AI tools use)
+#   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
+#   sfsim tap X Y | swipe X1 Y1 X2 Y2 [ms] | type "text" | key NAME...
+#   sfsim ui | tap-text "label"     what is on screen (texts, buttons, fields + positions) | tap by label
+#   sfsim gesture home|close-app|back|pulley|top-menu|unlock
+#   sfsim rotate [left|right|portrait|landscape]   (also Cmd+Left/Right in the window)
+#   sfsim keyboard [on-screen|hidden]   show Sailfish's on-screen keyboard or not (Cmd+K)
+#   sfsim location [PLACE|LAT LON]  where the simulated GPS is (london, helsinki, tokyo, ...)
+#   sfsim location walk PLACE [KMH] move there, 5 km/h unless given (navigation and fitness apps)
+#   sfsim paste [TEXT]              TEXT or the Mac clipboard into the focused field (any characters)
+#   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
+#   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
+#   sfsim apps | launch APP         list installed apps | start one
+#   sfsim docs WORDS | doc PAGE     search / read the Silica reference on the device
+#   sfsim icons [WORDS]             theme icon names to use as image://theme/NAME
+#   sfsim ssh [cmd] | root [cmd]    shell in the simulator as defaultuser | root
+#
+# Real phone
+#   sfsim phone setup HOST          one-time: pair with a phone in developer mode (asks its password)
+#   sfsim phone run [DIR]           build, install and launch the app on the phone
+#   sfsim phone logs | phone shot   follow its log | screenshot it
+#
+# Other
+#   sfsim mcp                       MCP server for AI tools (Claude Code, Cursor, Codex)
+#   sfsim selftest                  boot a throwaway copy, check everything, write a report
+#
+# ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
+set -euo pipefail
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+SFSIM="$HERE/sfsim"
+VM="$HERE/work/vm"
+KEY="$HERE/work/keys/id_ed25519"
+PORT="${SFSIM_SSH_PORT:-2223}"
+BASE="$VM/sailfish.qcow2"
+DISK="$VM/user.qcow2"
+SOCK="/tmp/sfsim-$(id -u)"
+QMP="$SOCK/qmp.sock"
+GUEST=/usr/libexec/sailfish-sim/sfsim-guest
+PHONE_CONF="$HERE/work/phone"
+APP="$HOME/Applications/Sailfish Simulator.app"
+
+die() { echo "sfsim: $*" >&2; exit 1; }
+DEVICE_FILE="$VM/device"
+device_name() { cat "$DEVICE_FILE" 2>/dev/null || echo c2; }
+# QEMU's VNC server shows at most 2160 pixel rows, so the Jolla Phone (about 1080x2400) runs at
+# 960x2134 with a smaller pixel ratio: the same shape and the same layout in Silica units.
+device_spec() { # NAME -> "W H RATIO ICONS MM_W MM_H LABEL..."
+  case "$1" in
+    c2)    echo "720 1600 1.25 z1.25 68 151 Jolla C2 (720x1600)" ;;
+    c)     echo "720 1280 1.25 z1.25 62 110 Jolla C (720x1280)" ;;
+    phone) echo "960 2134 1.55 z1.5 66 147 Jolla Phone 2026 (approximate: 1080x2400 layout at 960x2134, slower)" ;;
+    *) return 1 ;;
+  esac
+}
+screen_wh() { cat "$SOCK/screen" 2>/dev/null || echo "720 1280"; }
+running() { pgrep -f "qemu-system-aarch64 -name Sailfish |scripts/run-vm.sh" >/dev/null 2>&1; }
+COMMON=(-q -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR)
+SSHOPTS=("${COMMON[@]}" -p "$PORT"); SCPOPTS=("${COMMON[@]}" -P "$PORT")
+as_user() { ssh "${SSHOPTS[@]}" defaultuser@127.0.0.1 "$@"; }
+as_root() { ssh "${SSHOPTS[@]}" root@127.0.0.1 "$@"; }
+need_running() { running || die "the simulator is not running (sfsim start)"; }
+ensure_running() { running || { echo "==> starting the simulator"; "$SFSIM" start; }; }
+qmp() { python3 "$HERE/scripts/qmp.py" "$QMP" "$@"; }
+# Environment of the graphical session, for commands run over ssh
+SESSION_ENV='export XDG_RUNTIME_DIR=/run/user/100000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/100000/dbus/user_bus_socket'
+
+wait_ready() {
+  for _ in $(seq 1 90); do
+    if as_root 'journalctl -b -o cat --no-pager 2>/dev/null | grep -q "Started The lipstick UI"' 2>/dev/null; then return 0; fi
+    running || die "QEMU exited; see $HERE/logs/qemu.log"
+    sleep 1
+  done
+  die "timed out waiting for the home screen; see $HERE/logs/serial.log"
+}
+
+start_vm() { # DISK [run-vm.sh options...]
+  local disk="$1"; shift
+  [ -f "$BASE" ] || die "no image yet: run $HERE/setup.sh first"
+  [ -f "$disk" ] || qemu-img create -q -f qcow2 -F qcow2 -b sailfish.qcow2 "$disk"
+  mkdir -p "$HERE/logs" "$SOCK"; rm -f "$SOCK/orientation"   # the phone boots upright
+  local spec; spec=$(device_spec "$(device_name)") || spec=$(device_spec c2)
+  set -- "$@" $(echo "$spec" | awk '{printf "--screen %sx%s --kargs sfsim.screen=%sx%s,sfsim.ratio=%s,sfsim.icons=%s,sfsim.mm=%sx%s", $1,$2,$1,$2,$3,$4,$5,$6}')
+  echo "$spec" | awk '{print $1, $2}' > "$SOCK/screen"
+  nohup "$HERE/scripts/run-vm.sh" --disk "$disk" --ssh-port "$PORT" "$@" > "$HERE/logs/qemu.log" 2>&1 &
+  sleep 1
+  wait_ready
+  # follow the Mac's timezone, and start on the home screen rather than the lock screen
+  local tz; tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')
+  if [ -n "$tz" ] && [ "$(as_root 'readlink -f /etc/localtime' 2>/dev/null | sed 's|.*/zoneinfo/||')" != "$tz" ]; then
+    as_user "timedclient-qt5 --set-info=timeNitz --set-info=timezoneManual=$tz" >/dev/null 2>&1 || true
+    # apps fork from pre-started boosters, which cached the old timezone
+    as_user "$SESSION_ENV; systemctl --user restart booster-qt5 booster-silica-qt5 booster-silica-media booster-generic" >/dev/null 2>&1 || true
+  fi
+  as_root 'mcetool --set-tklock-mode=unlocked' >/dev/null 2>&1 || true
+}
+
+stop_vm() {
+  running || return 0
+  as_root 'systemctl poweroff' 2>/dev/null || true
+  for _ in $(seq 1 30); do running || break; sleep 1; done
+  running && qmp cmd '{"cmd":"quit"}' >/dev/null 2>&1 || true
+}
+
+# --- projects ---
+project_dir() { # [DIR] -> absolute project dir (must contain rpm/*.spec)
+  local d; d="$(cd "${1:-.}" 2>/dev/null && pwd)" || die "no such folder: ${1:-.}"
+  ls "$d"/rpm/*.spec >/dev/null 2>&1 || die "$d is not a Sailfish project (no rpm/*.spec). Make one with: sfsim new NAME"
+  echo "$d"
+}
+project_id() { awk '/^Name:/ {print $2; exit}' "$1"/rpm/*.spec; }
+app_arg() { # DIR or APPID -> APPID
+  if [ -n "${1:-}" ] && [ ! -d "$1" ]; then echo "$1"; else project_id "$(project_dir "${1:-.}")"; fi
+}
+
+build_project() { # DIR -> prints the RPM path in the guest
+  local dir="$1" id; id=$(project_id "$dir")
+  local spec; spec=$(basename "$(ls "$dir"/rpm/*.spec | head -1)")
+  echo "==> copying $id to the simulator" >&2
+  (cd "$dir" && COPYFILE_DISABLE=1 tar --no-xattrs --exclude=./RPMS --exclude=./installroot --exclude=./.git -czf - .) |
+    as_user "rm -rf ~/build/$id && mkdir -p ~/build/$id && tar xzf - -C ~/build/$id 2>/dev/null"
+  if [ -d "$dir/qml" ]; then
+    echo "==> checking QML" >&2
+    as_user "$GUEST lint ~/build/$id/qml" >&2 || die "QML check failed (see above). Sailfish uses Qt 5.6: ES5 JavaScript only, see AGENTS.md"
+  fi
+  echo "==> building" >&2
+  as_user "cd ~/build/$id && rpmbuild --build-in-place --target=aarch64-meego-linux-gnu \
+    --define 'debug_package %{nil}' --define '_smp_mflags -j4' --define \"_rpmdir \$PWD/RPMS\" \
+    --define \"_sourcedir \$PWD/rpm\" --define '_rpmfilename %%{name}-%%{version}-%%{release}.%%{arch}.rpm' \
+    --define '__patch patch' --buildroot=\$PWD/installroot -bb rpm/$spec > build.log 2>&1 \
+    || { tail -30 build.log; exit 1; }" >&2 || die "build failed (see above)"
+  local rpm; rpm=$(as_user "ls -t ~/build/$id/RPMS/*.rpm 2>/dev/null | grep -v -- '-debug' | head -1")
+  [ -n "$rpm" ] || die "build produced no RPM"
+  mkdir -p "$dir/RPMS"; scp "${SCPOPTS[@]}" "defaultuser@127.0.0.1:$rpm" "$dir/RPMS/" >/dev/null
+  echo "$rpm"
+}
+
+install_rpm_in_sim() { # GUEST_RPM_PATH
+  echo "==> installing $(basename "$1")"
+  as_root "zypper -n --no-gpg-checks in --allow-unsigned-rpm --force $1 > /tmp/sfsim-install.log 2>&1 || { tail -15 /tmp/sfsim-install.log; exit 1; }" ||
+    die "install failed (see above). Missing dependency? Check the Requires: lines in rpm/*.spec"
+}
+
+new_project() { # NAME [--cpp]
+  local name="${1:-}" kind=qml
+  [ -n "$name" ] || die "usage: sfsim new NAME [--cpp]"
+  [ "${2:-}" = "--cpp" ] && kind=cpp
+  local slug; slug=$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g;s/^-+//;s/-+$//;s/^harbour-//')
+  [ -n "$slug" ] || die "pick a name with letters or digits"
+  local id="harbour-$slug"   # Jolla's Harbour store requires the harbour- prefix
+  local org="${SFSIM_ORG:-org.hackday}"
+  local dest="$PWD/$slug" sname; sname=$(printf '%s' "$name" | sed 's/[&|\\]/\\&/g')
+  [ -e "$dest" ] && die "$dest already exists"
+  mkdir -p "$dest"
+  cp -R "$HERE/templates/qml/." "$dest/"
+  [ $kind = cpp ] && cp -R "$HERE/templates/cpp/." "$dest/"
+  cp -R "$HERE/templates/agent/." "$dest/"
+  # rename @ID@ paths, then fill in placeholders
+  find "$dest" -depth -name '*@ID@*' | while read -r p; do mv "$p" "$(dirname "$p")/$(basename "$p" | sed "s/@ID@/$id/g")"; done
+  find "$dest" -type f \( -name '*.qml' -o -name '*.py' -o -name '*.md' -o -name '*.json' -o -name '*.spec' \
+       -o -name '*.desktop' -o -name '*.pro' -o -name '*.cpp' -o -name '.gitignore' \) -print0 |
+    xargs -0 sed -i '' -e "s|@ID@|$id|g" -e "s|@NAME@|$sname|g" -e "s|@SFSIM@|$SFSIM|g" -e "s|@ORG@|$org|g"
+  for s in 86 108 128 172; do
+    mkdir -p "$dest/icons/${s}x${s}"
+    sips -z $s $s "$HERE/templates/common/icon.png" --out "$dest/icons/${s}x${s}/$id.png" >/dev/null
+  done
+  (cd "$dest" && git init -q 2>/dev/null) || true
+  cat <<EOF
+Created $dest ($( [ $kind = cpp ] && echo "C++ and QML" || echo "QML and Python"))
+
+Next:
+  cd $slug
+  sfsim run          # build it and open it in the simulator
+  claude             # or open the folder in Cursor / Codex: AGENTS.md and the
+                     # sailfish MCP tools teach the AI to build and test the app
+EOF
+}
+
+# --- real phone ---
+phone_host() { [ -f "$PHONE_CONF" ] || die "no phone paired yet: sfsim phone setup HOST (the phone's IP, see Settings > Developer tools)"; cut -d' ' -f1 "$PHONE_CONF"; }
+phone_port() { cut -d' ' -f3 "$PHONE_CONF" 2>/dev/null | grep . || echo 22; }
+phone_user() { cut -d' ' -f2 "$PHONE_CONF" 2>/dev/null || echo defaultuser; }
+PHONE_SSH=(-q -i "$KEY" -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HERE/work/phone_known_hosts" -o ConnectTimeout=8 -o LogLevel=ERROR)
+on_phone() { ssh "${PHONE_SSH[@]}" -p "$(phone_port)" "root@$(phone_host)" "$@"; }
+on_phone_user() { ssh "${PHONE_SSH[@]}" -p "$(phone_port)" "$(phone_user)@$(phone_host)" "$@"; }
+
+phone_cmd() {
+  local sub="${1:-}"; shift || true
+  case "$sub" in
+    setup)
+      local host="${1:-}" user="${2:-defaultuser}" port=22
+      [ -n "$host" ] || die "usage: sfsim phone setup HOST[:PORT] [USER]   HOST: the phone's IP address (Wi-Fi) or 192.168.2.15 (USB)"
+      case "$host" in *:*) port="${host##*:}"; host="${host%%:*}" ;; esac
+      cat <<EOF
+On the phone: Settings > Developer tools > enable Developer mode and Remote connection,
+and set a password. You will be asked for that password (up to twice).
+EOF
+      ssh-copy-id -i "$KEY.pub" -p "$port" -o UserKnownHostsFile="$HERE/work/phone_known_hosts" -o StrictHostKeyChecking=accept-new "$user@$host" >/dev/null
+      # let the same key log in as root, so installs need no password from now on
+      ssh -t "${PHONE_SSH[@]}" -p "$port" "$user@$host" "devel-su sh -c 'mkdir -p /root/.ssh && chmod 700 /root/.ssh && cat /home/$user/.ssh/authorized_keys >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys'"
+      echo "$host $user $port" > "$PHONE_CONF"
+      on_phone '. /etc/os-release; echo "paired: $NAME $VERSION_ID on $(cat /etc/hw-release 2>/dev/null | sed -n "s/^NAME=//p" | tr -d \") ($(uname -m))"' ||
+        die "root login failed; check developer mode and the password"
+      ;;
+    run)
+      local dir; dir=$(project_dir "${1:-.}"); local id; id=$(project_id "$dir")
+      ensure_running
+      local grpm; grpm=$(build_project "$dir") || exit 1
+      local rpm="$dir/RPMS/$(basename "$grpm")"
+      local arch; arch=$(on_phone 'uname -m')
+      case "$(basename "$rpm")" in
+        *.noarch.rpm) ;;
+        *.aarch64.rpm) [ "$arch" = aarch64 ] || die "this app has compiled code for aarch64, but the phone is $arch. QML/Python apps (sfsim new without --cpp) run on any phone." ;;
+      esac
+      echo "==> copying to the phone"
+      scp "${PHONE_SSH[@]}" -P "$(phone_port)" "$rpm" "root@$(phone_host):/tmp/" >/dev/null
+      echo "==> installing"
+      on_phone "pkcon -y -p install-local /tmp/$(basename "$rpm") 2>&1 | tail -3"
+      echo "==> launching $id"
+      # same path as tapping the icon; lca-tool takes the desktop file's base name
+      on_phone_user "$SESSION_ENV; cd; nohup lca-tool --triggerdesktop $id.desktop >/dev/null 2>&1 </dev/null &" || true
+      ;;
+    logs) on_phone 'journalctl -f -o cat' ;;
+    shot)
+      local out="${1:-phone-$(date +%H%M%S).png}"
+      # lipstick only takes screenshots for the "privileged" group
+      local f="/home/$(phone_user)/Pictures/sfsim-shot.png"   # lipstick only writes to non-hidden paths in the home folder
+      on_phone "su $(phone_user) -g privileged -c '$SESSION_ENV; dbus-send --session --print-reply --dest=org.nemomobile.lipstick /org/nemomobile/lipstick/screenshot org.nemomobile.lipstick.saveScreenshot string:$f' >/dev/null && sleep 0.5 && cat $f && rm -f $f" > "$out" || die "screenshot failed"
+      echo "$out"
+      ;;
+    *) die "usage: sfsim phone setup HOST | run [DIR] | logs | shot [FILE]" ;;
+  esac
+}
+
+# Gestures are defined in the UI's own frame (0..1, top-left origin) and turned into panel
+# pixels for the current orientation, so "home" means the same thing in landscape.
+uiswipe() { # U1 V1 U2 V2 MS
+  local o; o=$(cat "$SOCK/orientation" 2>/dev/null || echo portrait)
+  set -- $(python3 -c '
+import sys
+o, w, h, u1, v1, u2, v2 = sys.argv[1], *map(float, sys.argv[2:8])
+def panel(u, v):
+    x, y = {"landscape": (1 - v, u), "portrait-inverted": (1 - u, 1 - v), "landscape-inverted": (v, 1 - u)}.get(o, (u, v))
+    return round(x * (w - 1)), round(y * (h - 1))
+print(*panel(u1, v1), *panel(u2, v2))' "$o" $(screen_wh) "$1" "$2" "$3" "$4") "$5"
+  qmp swipe "$@"
+}
+# What the foreground app shows, via the Inspector that `sfsim new` puts in every project
+inspector_try() { # CMD [TEXT] -> the app's JSON reply; fails if no Inspector app is in front
+  local tok="$$$RANDOM$RANDOM"
+  python3 -c 'import json, sys; print(json.dumps({"token": sys.argv[1], "cmd": sys.argv[2], "text": sys.argv[3]}))' "$tok" "$1" "${2:-}" |
+    as_root "rm -f /tmp/sfsim-ui-*.json; cat > /tmp/sfsim-ui-request; chmod 644 /tmp/sfsim-ui-request
+      for i in \$(seq 1 30); do [ -f /tmp/sfsim-ui-$tok.json ] && { cat /tmp/sfsim-ui-$tok.json; exit 0; }; sleep 0.1; done; exit 3"
+}
+ui_json() {
+  inspector_try ui ||
+    die "no answer from the app on screen. sfsim ui works for apps made with sfsim new (they contain qml/sfsim/Inspector.qml) while they are in the foreground."
+}
+UI_PY='
+import json, os, sys
+w, h = map(int, os.environ.get("SFSIM_SCREEN", "720 1280").split())
+items, seen = [], set()
+for e in json.load(sys.stdin):
+    k = (e["text"], e["x"] // 8, e["y"] // 8)
+    if k in seen or not (0 <= e["x"] < w and 0 <= e["y"] < h): continue
+    seen.add(k); items.append(e)
+items.sort(key=lambda e: (e["y"] // 20, e["x"]))
+'
+
+gesture() {
+  case "${1:-}" in
+    home)      uiswipe 1.0 0.5 0.28 0.5 250 ;;     # in from the right edge
+    close-app) # Sailfish 4+ closes apps from their cover, not with a gesture: stop the app you are working on
+               local id=""; [ -f "$SOCK/last-project" ] && id=$(project_id "$(cat "$SOCK/last-project")" 2>/dev/null)
+               if [ -n "$id" ]; then as_root "$GUEST stop $id"; echo "closed $id"; else uiswipe 1.0 0.5 0.28 0.5 250; fi ;;
+    top-menu)  uiswipe 0.5 0.0 0.5 0.7 300 ;;      # down from the top edge: quick settings
+    back)      uiswipe 0.17 0.5 0.92 0.5 300 ;;    # drag the page to the right
+    pulley)    uiswipe 0.5 0.2 0.5 0.6 110 ;;      # quick pull: the menu opens and stays open
+    unlock)    uiswipe 0.83 0.55 0.11 0.55 400 ;;
+    *) die "usage: sfsim gesture home|close-app|back|pulley|top-menu|unlock" ;;
+  esac
+}
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  start)
+    if [ "${1:-}" != "--headless" ] && [ -d "$APP" ]; then
+      # the app is the simulator's window; it boots the VM itself if needed
+      open "$APP"
+      t0=$(date +%s); echo "starting Sailfish OS..."
+      for _ in $(seq 1 20); do running && break; sleep 0.5; done
+      running || die "Sailfish Simulator.app did not start the simulator"
+      wait_ready; sleep 1
+      echo "ready in $(( $(date +%s) - t0 )) s. Click = tap, drag = swipe, Cmd+Left/Right = rotate."
+      exit 0
+    fi
+    running && { echo "already running"; exit 0; }
+    t0=$(date +%s); echo "starting Sailfish OS..."
+    start_vm "$DISK" "$@"
+    echo "ready in $(( $(date +%s) - t0 )) s. Click = tap, drag = swipe, Cmd+Left/Right = rotate."
+    ;;
+  stop) running || { echo "not running"; exit 0; }; stop_vm; rm -f "$SOCK/orientation"; echo "stopped" ;;
+  status)
+    if running; then
+      echo "running. ssh: sfsim ssh  (or ssh -p $PORT -i $KEY defaultuser@127.0.0.1)"
+      as_root 'uptime' 2>/dev/null || echo "(booting)"
+    else echo "stopped"; fi
+    ;;
+  reset)
+    running && die "stop the simulator first (sfsim stop)"
+    rm -f "$DISK"; echo "reset: next start boots the clean image"
+    ;;
+
+  new) new_project "$@" ;;
+  build)
+    dir=$(project_dir "${1:-.}"); ensure_running
+    rpm=$(build_project "$dir") || exit 1
+    install_rpm_in_sim "$rpm"
+    ;;
+  run)
+    dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
+    mkdir -p "$SOCK"; echo "$dir" > "$SOCK/last-project"   # the app's Run button follows this
+    rpm=$(build_project "$dir") || exit 1
+    install_rpm_in_sim "$rpm"
+    as_root "$GUEST approve $id" >/dev/null 2>&1 || true   # accept its sandbox permissions, as a user would
+    echo "==> launching $id"
+    as_root "$GUEST launch $id"
+    sleep 3
+    log=$(as_root "$GUEST logs $id 60" 2>/dev/null || true)
+    if [ -n "$log" ]; then echo "==> app log (sfsim logs for more)"; echo "$log"; fi
+    if echo "$log" | grep -qE "ReferenceError|TypeError|SyntaxError|is not a type|unavailable|Cannot assign|is not defined|Traceback|python error|QML [A-Za-z]+: "; then
+      echo "sfsim: the app logged errors (above)" >&2; exit 2
+    fi
+    ;;
+  check)
+    dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
+    rpm=$(as_user "ls -t ~/build/$id/RPMS/*.rpm 2>/dev/null | grep -v -- '-debug' | head -1")
+    [ -n "$rpm" ] || { rpm=$(build_project "$dir") || exit 1; }
+    echo "==> Jolla's Harbour validator on $(basename "$rpm")"
+    as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm 2>&1" | sed 's/\x1b\[[0-9;]*m//g' |
+      grep -E "^(ERROR|WARNING|INFO.*FAQ)|^[A-Z][A-Za-z ]+$|PASSED|FAILED|Validation" | grep -vE "^=+$" | sed 's/^/  /'
+    as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm >/dev/null 2>&1" &&
+      echo "Ready for the Harbour store: upload $dir/RPMS/$(basename "$rpm") at harbour.jolla.com" ||
+      { echo "Not ready for Harbour yet: fix the ERROR lines above."; exit 1; }
+    ;;
+  lint)
+    dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); need_running
+    (cd "$dir" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - qml) | as_user "rm -rf /tmp/lint-$id && mkdir -p /tmp/lint-$id && tar xzf - -C /tmp/lint-$id 2>/dev/null"
+    as_user "$GUEST lint /tmp/lint-$id/qml"
+    ;;
+  logs)
+    need_running
+    if [ "${1:-}" = "-f" ]; then shift; id=$(app_arg "${1:-}"); as_root "$GUEST follow $id"
+    else id=$(app_arg "${1:-}"); as_root "$GUEST logs $id ${2:-200}"; fi
+    ;;
+  watch)
+    dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
+    stamp=$(mktemp); trap 'rm -f "$stamp"' EXIT   # edits made from here on get picked up
+    as_root "test -f /usr/share/applications/$id.desktop" || "$SFSIM" run "$dir" || true
+    echo "watching $dir/qml and $dir/python: save a file to reload $id (Ctrl+C to stop)"
+    while sleep 0.4; do
+      changed=$(find "$dir/qml" "$dir/python" -type f -newer "$stamp" 2>/dev/null | head -1)
+      [ -z "$changed" ] && continue
+      touch "$stamp"
+      (cd "$dir" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - $(ls -d qml python 2>/dev/null)) | as_root "tar xzf - -C /usr/share/$id 2>/dev/null"
+      as_root "$GUEST launch $id" >/dev/null
+      echo "$(date +%T) reloaded after $(basename "$changed") changed"
+    done
+    ;;
+  deploy)
+    need_running; [ $# -gt 0 ] || die "usage: sfsim deploy FILE.rpm..."
+    as_root 'rm -rf /tmp/sfsim-deploy && mkdir /tmp/sfsim-deploy'
+    for f in "$@"; do [ -f "$f" ] || die "no such file: $f"; scp "${SCPOPTS[@]}" "$f" root@127.0.0.1:/tmp/sfsim-deploy/ >/dev/null; done
+    as_root 'zypper -n --no-gpg-checks in --allow-unsigned-rpm /tmp/sfsim-deploy/*.rpm 2>&1 | grep -vE "^(Loading|Retrieving|Reading|Resolving)" | tail -4'
+    ;;
+
+  shot) need_running; qmp shot "${1:-sailfish-$(date +%H%M%S).png}" ;;
+  tap) need_running; [ $# -eq 2 ] || die "usage: sfsim tap X Y"; qmp tap "$1" "$2" ;;
+  swipe) need_running; [ $# -ge 4 ] || die "usage: sfsim swipe X1 Y1 X2 Y2 [ms]"; qmp swipe "$@" ;;
+  type) need_running; [ $# -ge 1 ] || die "usage: sfsim type \"text\""; qmp type "$*" ;;
+  key) need_running; [ $# -ge 1 ] || die "usage: sfsim key NAME... (ret, esc, backspace, tab, up, down, left, right, ctrl+a, ...)"; qmp key "$@" ;;
+  gesture) need_running; gesture "${1:-}" ;;
+  ui)
+    need_running
+    json=$(ui_json) || exit 1
+    echo "$json" | SFSIM_SCREEN="$(screen_wh)" python3 -c "$UI_PY"'
+print("Visible in the app (tap with: sfsim tap X Y, or sfsim tap-text \"label\"):")
+for e in items:
+    kind = "text field" if e.get("field") else e["type"]
+    print("  (%4d, %4d)  %-16s %s" % (e["x"], e["y"], kind[:16], e["text"][:80]))'
+    ;;
+  tap-text)
+    need_running; [ $# -ge 1 ] || die "usage: sfsim tap-text \"label\""
+    json=$(ui_json) || exit 1
+    xy=$(echo "$json" | SFSIM_SCREEN="$(screen_wh)" python3 -c "$UI_PY"'
+want = sys.argv[1].lower()
+exact = [e for e in items if e["text"].lower() == want]
+part = [e for e in items if want in e["text"].lower()]
+hit = (exact or part or [None])[0]
+if hit: print(hit["x"], hit["y"])' "$*")
+    [ -n "$xy" ] || die "nothing on screen matches \"$*\" (see: sfsim ui)"
+    qmp tap $xy; echo "tapped \"$*\" at $xy"
+    ;;
+  rotate)
+    need_running
+    o="${1:-left}"
+    case "$o" in left|right|portrait|landscape|portrait-inverted|landscape-inverted) ;; *) die "usage: sfsim rotate [left|right|portrait|landscape|portrait-inverted|landscape-inverted]" ;; esac
+    state=$(as_root "echo $o > /run/sailfish-sim/orientation; sleep 0.3; cat /run/sailfish-sim/orientation.state")
+    mkdir -p "$SOCK"; echo "$state" > "$SOCK/orientation"   # Sailfish Simulator.app turns its window
+    echo "$state"
+    ;;
+  keyboard)
+    need_running
+    f=/etc/mce/60-sailfish-sim-keyboard.ini
+    mode="${1:-}"
+    if [ -z "$mode" ]; then as_root "test -f $f" && mode=hidden || mode=on-screen; fi   # toggle
+    case "$mode" in
+      on-screen) as_root "printf '[EVDEV_TYPE]\nb0003v0627p0001=IGNORE\n' > $f" ;;
+      hidden)    as_root "rm -f $f" ;;
+      *) die "usage: sfsim keyboard [on-screen|hidden]" ;;
+    esac
+    # mce decides whether a hardware keyboard is present; it reads this at start
+    as_root "systemctl restart mce; sleep 2; mcetool --set-tklock-mode=unlocked >/dev/null 2>&1" || true
+    echo "on-screen keyboard: $( [ "$mode" = on-screen ] && echo shown || echo hidden while the Mac keyboard is attached)"
+    ;;
+  paste)
+    need_running
+    text="${*:-$(pbpaste)}"; [ -n "$text" ] || die "nothing to paste (the Mac clipboard is empty)"
+    # Put it on the phone's clipboard (a small session service, any characters) and press Ctrl+V.
+    # Fallbacks: the Inspector in an sfsim app, then typing (US keyboard characters only).
+    if printf '%s' "$text" | as_user "$SESSION_ENV; t=\$(cat); dbus-send --session --print-reply --dest=org.sailfishsim.Clipboard / org.sailfishsim.Clipboard.setText \"string:\$t\"" >/dev/null 2>&1 ||
+       inspector_try clip-set "$text" >/dev/null 2>&1; then
+      qmp key ctrl+v; echo "pasted ${#text} characters (also on the phone's clipboard: the keyboard shows it above the keys)"
+    else qmp type "$text"; echo "typed ${#text} characters"; fi
+    ;;
+  copy)
+    need_running
+    # Lipstick shares the clipboard only with the app in front, so this asks that app
+    reply=$(inspector_try clip-get) || die "sfsim copy reads the phone's clipboard through the app in front, which must be made with sfsim new. Bring your app to the front and try again."
+    text=$(echo "$reply" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("text", ""), end="")')
+    printf '%s' "$text" | pbcopy; echo "copied to the Mac clipboard: $text"
+    ;;
+  location)
+    need_running
+    place() { case "$1" in
+      london) echo "51.5080 -0.1281 20" ;; helsinki) echo "60.1699 24.9384 15" ;; tampere) echo "61.4978 23.7610 110" ;;
+      berlin) echo "52.5200 13.4050 35" ;; paris) echo "48.8566 2.3522 35" ;; new-york) echo "40.7580 -73.9855 10" ;;
+      san-francisco) echo "37.7749 -122.4194 15" ;; tokyo) echo "35.6812 139.7671 40" ;; *) return 1 ;; esac; }
+    setpos() { as_root "mkdir -p /run/sailfish-sim; echo '$1 $2 ${3:-20}' > /run/sailfish-sim/location; chmod 644 /run/sailfish-sim/location"; echo "$1 $2 ${3:-20}" > "$SOCK/location"; }
+    current() { cat "$SOCK/location" 2>/dev/null || echo "51.5080 -0.1281 20"; }
+    if [ $# -eq 0 ]; then echo "location: $(current)  (sfsim location london | LAT LON | walk PLACE|LAT LON [km/h])"; exit 0; fi
+    if [ "$1" = walk ]; then
+      shift; if p=$(place "${1:-}"); then set -- $p "${2:-5}"; elif [ $# -ge 2 ]; then set -- "$1" "$2" 20 "${3:-5}"; else die "usage: sfsim location walk PLACE|LAT LON [km/h]"; fi
+      read -r la lo al <<< "$(current)"
+      python3 -c '
+import math, sys, time, subprocess
+la, lo, al, tla, tlo, tal, kmh = map(float, sys.argv[1:8])
+R = 6371000.0
+d = 2 * R * math.asin(math.sqrt(math.sin(math.radians(tla - la) / 2) ** 2 + math.cos(math.radians(la)) * math.cos(math.radians(tla)) * math.sin(math.radians(tlo - lo) / 2) ** 2))
+steps = max(1, int(d / (kmh / 3.6)))
+print("walking %.0f m at %g km/h (%d s), Ctrl+C to stop" % (d, kmh, steps), flush=True)
+for i in range(1, steps + 1):
+    t = i / steps
+    subprocess.run([sys.argv[8], "location", "%.6f" % (la + (tla - la) * t), "%.6f" % (lo + (tlo - lo) * t), "%.1f" % (al + (tal - al) * t)], stdout=subprocess.DEVNULL)
+    time.sleep(max(0, 1 - 0.3))
+print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
+      exit 0
+    fi
+    if p=$(place "$1"); then setpos $p; elif [ $# -ge 2 ]; then setpos "$1" "$2" "${3:-20}"; else die "unknown place $1 (london helsinki tampere berlin paris new-york san-francisco tokyo, or LAT LON)"; fi
+    echo "location: $(current)"
+    ;;
+  device)
+    if [ $# -eq 0 ]; then
+      echo "screen: $(device_spec "$(device_name)" | cut -d' ' -f7-)"
+      for d in c2 c phone; do echo "  sfsim device $d   $(device_spec $d | cut -d' ' -f7-)"; done
+      exit 0
+    fi
+    device_spec "$1" >/dev/null || die "usage: sfsim device c2|c|phone"
+    mkdir -p "$VM"; echo "$1" > "$DEVICE_FILE"
+    echo "screen: $(device_spec "$1" | cut -d' ' -f7-)$(running && echo '. Restart to apply: sfsim stop && sfsim start')"
+    ;;
+  apps) need_running; as_root "$GUEST apps" ;;
+  icons) need_running; as_user "$GUEST icons $*" ;;
+  launch) need_running; [ $# -eq 1 ] || die "usage: sfsim launch APP (see sfsim apps)"; as_root "$GUEST launch $1" ;;
+  docs) need_running; [ $# -ge 1 ] || die "usage: sfsim docs WORDS"; as_user "$GUEST docs $(printf '%q ' "$@")" ;;
+  doc) need_running; [ $# -eq 1 ] || die "usage: sfsim doc PAGE (from sfsim docs)"; as_user "$GUEST doc $(printf '%q' "$1")" ;;
+  ssh) need_running; if [ $# -gt 0 ]; then as_user "$SESSION_ENV; $*"; else as_user; fi ;;
+  root) need_running; if [ $# -gt 0 ]; then as_root "$*"; else as_root; fi ;;
+
+  phone) phone_cmd "$@" ;;
+  mcp) exec python3 "$HERE/scripts/mcp_server.py" ;;
+
+  selftest)
+    running && die "stop the simulator first (sfsim stop); selftest uses its own throwaway disk"
+    report="$HERE/logs/selftest-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$report"; tdisk="$VM/selftest.qcow2"; rm -f "$tdisk"
+    pass=0; fail=0
+    check() { if eval "$2" >/dev/null 2>&1; then echo "PASS  $1"; pass=$((pass+1)); else echo "FAIL  $1"; fail=$((fail+1)); fi; }
+    {
+      echo "Mac: $(sysctl -n hw.model) $(sysctl -n machdep.cpu.brand_string), $(( $(sysctl -n hw.memsize) / 1073741824 )) GB, macOS $(sw_vers -productVersion)"
+      echo "QEMU: $(qemu-system-aarch64 --version | head -1)"
+      t0=$(date +%s); start_vm "$tdisk" --headless; echo "boot to home screen: $(( $(date +%s) - t0 )) s"
+      check "ssh as defaultuser"             "as_user true"
+      check "lipstick running"               "as_root pidof lipstick"
+      check "touchscreen present"            "as_root 'grep -q \"sailfish-sim touchscreen\" /proc/bus/input/devices'"
+      check "accelerometer present"          "as_root 'grep -q \"sailfish-sim accelerometer\" /proc/bus/input/devices'"
+      check "network (Jolla repo reachable)" "as_root 'curl -sfI https://releases.jolla.com/ -o /dev/null'"
+      check "Jolla repos usable (zypper)"    "as_root 'zypper -n ref'"
+      check "shared folder mounted"          "as_root 'mountpoint -q /home/defaultuser/Shared'"
+      check "Silica docs searchable"         "as_user '$GUEST docs pulldownmenu' | grep -q PullDownMenu"
+      tproj="$VM/selftest-proj"; rm -rf "$tproj"; mkdir -p "$tproj"
+      check "new project from template"      "(cd '$tproj' && '$SFSIM' new 'Self Test' >/dev/null)"
+      t1=$(date +%s); check "build + install + launch app"  "'$SFSIM' run '$tproj/self-test'"
+      echo "run (build + install + launch): $(( $(date +%s) - t1 )) s"; sleep 2
+      check "app running"                    "as_root '$GUEST running harbour-self-test'"
+      check "UI inspector (sfsim ui)"        "'$SFSIM' ui | grep -q 'Greet me'"
+      check "tap by label + Python backend"  "'$SFSIM' tap-text 'Greet me' && sleep 1.5 && '$SFSIM' ui | grep -q 'You tapped 1'"
+      qmp shot "$report/app.png" >/dev/null 2>&1
+      check "sound card (PulseAudio output)"  "as_user 'pactl list short sinks' | grep -q pci"
+      check "simulated GPS (sfsim location)" "'$SFSIM' location tokyo >/dev/null && sleep 1.5 && as_user \"\$SESSION_ENV; dbus-send --session --print-reply --dest=org.freedesktop.Geoclue.Providers.Sfsim /org/freedesktop/Geoclue/Providers/Sfsim org.freedesktop.Geoclue.Position.GetPosition\" | grep -q 35.68; rc=\$?; '$SFSIM' location london >/dev/null; (exit \$rc)"
+      check "clipboard Mac to phone and back" "'$SFSIM' paste 'sfsim-clip-test' >/dev/null && '$SFSIM' copy | grep -q sfsim-clip-test"
+      check "Harbour validator passes"       "'$SFSIM' check '$tproj/self-test'"
+      check "launch a Jolla app (Notes)"     "'$SFSIM' launch jolla-notes | grep -q launched; rc=\$?; as_root '$GUEST stop jolla-notes'; (exit \$rc)"
+      check "rotate to landscape"            "as_root 'echo landscape > /run/sailfish-sim/orientation; sleep 1; grep -qx landscape /run/sailfish-sim/orientation.state'"
+      sleep 2; qmp shot "$report/landscape.png" >/dev/null 2>&1
+      as_root 'systemctl --failed --no-legend' 2>/dev/null | sed 's/^/failed unit: /' || true
+      stop_vm; rm -f "$tdisk"; rm -rf "$tproj"
+      echo "$pass passed, $fail failed. Screenshots: $report"
+    } 2>&1 | tee "$report/report.txt"
+    ;;
+  help|-h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \{0,1\}//' ;;
+  *) die "unknown command: $cmd (sfsim help)" ;;
+esac

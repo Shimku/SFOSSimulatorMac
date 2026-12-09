@@ -1,0 +1,6 @@
+{
+  "device": "/dev/dri/card0",
+  "hwcursor": false,
+  "pbuffers": true,
+  "outputs": [ { "name": "Virtual-1", "mode": "720x1280" } ]
+}

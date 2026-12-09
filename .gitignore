@@ -1,0 +1,28 @@
+# build outputs, downloads and runtime state (never commit anything built from Jolla's packages)
+work/
+logs/
+build/
+dist/
+*.app
+guest/overlay/usr/libexec/sailfish-sim/sfsim-inputd
+examples/*/RPMS/
+# disk images, kernels, archives and packages
+*.qcow2
+*.img
+*.raw
+*.iso
+*.rpm
+*.7z
+*.tar
+*.tar.*
+*.zip
+Image
+vmlinuz*
+initrd*
+# keys and secrets
+*.pem
+*.key
+id_ed25519*
+.env
+# macOS
+.DS_Store

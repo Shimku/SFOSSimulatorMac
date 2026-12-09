@@ -1,0 +1,13 @@
+[Unit]
+Description=sfsim: clipboard from the Mac
+After=dbus.socket lipstick.service
+Requires=dbus.socket lipstick.service
+
+[Service]
+ExecStart=/usr/lib64/qt5/bin/qml /usr/libexec/sailfish-sim/clipboard.qml
+Type=dbus
+BusName=org.sailfishsim.Clipboard
+Restart=on-failure
+
+[Install]
+WantedBy=user-session.target

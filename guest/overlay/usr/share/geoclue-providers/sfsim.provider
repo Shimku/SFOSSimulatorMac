@@ -1,0 +1,7 @@
+[Geoclue Provider]
+Name=Sfsim
+Service=org.freedesktop.Geoclue.Providers.Sfsim
+Path=/org/freedesktop/Geoclue/Providers/Sfsim
+Accuracy=Detailed
+Provides=ProvidesUpdates
+Interfaces=org.freedesktop.Geoclue.Position;org.freedesktop.Geoclue.Velocity

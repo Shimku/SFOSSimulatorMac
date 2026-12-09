@@ -1,0 +1,12 @@
+[Unit]
+Description=Simulator screen profile (size, pixel ratio)
+DefaultDependencies=no
+After=local-fs.target
+Before=start-user-session.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/sailfish-sim/sfsim-device
+
+[Install]
+WantedBy=graphical.target

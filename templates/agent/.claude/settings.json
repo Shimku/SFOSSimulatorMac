@@ -1,0 +1,10 @@
+{
+  "enabledMcpjsonServers": ["sailfish"],
+  "permissions": {
+    "allow": [
+      "mcp__sailfish",
+      "Bash(sfsim:*)",
+      "Bash(@SFSIM@:*)"
+    ]
+  }
+}

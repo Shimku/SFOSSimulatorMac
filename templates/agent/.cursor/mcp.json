@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "sailfish": {
+      "command": "@SFSIM@",
+      "args": ["mcp"]
+    }
+  }
+}

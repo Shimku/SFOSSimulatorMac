@@ -1,0 +1,21 @@
+#!/bin/sh
+# Apply the simulator's screen profile from the kernel command line before the UI starts:
+#   sfsim.screen=720x1600 sfsim.ratio=1.25 sfsim.icons=z1.25 sfsim.mm=68x151
+arg() { tr ' ' '\n' < /proc/cmdline | sed -n "s/^$1=//p" | tail -1; }
+SCREEN=$(arg sfsim.screen); RATIO=$(arg sfsim.ratio); ICONS=$(arg sfsim.icons); MM=$(arg sfsim.mm)
+[ -n "$SCREEN" ] || exit 0
+cat > /etc/sailfish-sim/kms.json <<JSON
+{
+  "device": "/dev/dri/card0",
+  "hwcursor": false,
+  "pbuffers": true,
+  "outputs": [ { "name": "Virtual-1", "mode": "$SCREEN" } ]
+}
+JSON
+cat > /var/lib/environment/compositor/61-sailfish-sim-screen.conf <<ENV
+QT_QPA_EGLFS_PHYSICAL_WIDTH=${MM%x*}
+QT_QPA_EGLFS_PHYSICAL_HEIGHT=${MM#*x}
+ENV
+f=/etc/dconf/db/vendor.d/sailfish-sim-silica.txt
+new=$(printf "[desktop/sailfish/silica]\ntheme_pixel_ratio=%s\ntheme_icon_subdir='%s'\n# first-use hints get in the way of app development\nhints_enabled=false\n" "${RATIO:-1.25}" "${ICONS:-z1.25}")
+if [ "$(cat $f 2>/dev/null)" != "$new" ]; then echo "$new" > $f; dconf update; fi
