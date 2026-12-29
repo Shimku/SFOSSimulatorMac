@@ -21,7 +21,7 @@ Page {
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeLarge
-                text: "Running in the Sailfish simulator."
+                text: "Tap the button."
             }
             TextField {
                 id: nameField

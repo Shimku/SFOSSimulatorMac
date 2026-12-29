@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """MCP server for the Sailfish OS simulator (stdio, JSON-RPC 2.0, stdlib only).
 
-Started by `sfsim mcp` (see the .mcp.json that `sfsim new` writes).
-Each tool calls the sfsim CLI, so the CLI and the tools do the same thing.
+`sfsim mcp`. `.mcp.json` from `sfsim new`. Tools call the sfsim CLI.
 """
 import base64
 import json
@@ -17,9 +16,9 @@ SFSIM = os.path.join(HERE, "sfsim")
 VERSION = "0.2"
 PROJECT = os.environ.get("SFSIM_PROJECT") or os.getcwd()
 
-INSTRUCTIONS = """Build and test a Sailfish OS app in the Sailfish simulator (Sailfish OS 5.1 in a VM on this Mac).
-After edits, call sailfish_run (lint, build, install, launch; returns errors, the app log and a screenshot). Then tap/swipe/type through the change and check screenshots and sailfish_logs.
-Screen coordinates are pixels of the 720x1280 screenshot. QML is Qt 5.6 with ES5 JavaScript only (no let/const, arrow functions, template strings, ?. or ??). Rules are in AGENTS.md. Look up Silica components with sailfish_docs before guessing property names."""
+INSTRUCTIONS = """Sailfish OS 5.1 in a VM on this Mac.
+After edits: sailfish_run (lint, build, install, launch; errors, app log, screenshot). Then tap/swipe/type. Check screenshots and sailfish_logs.
+Coordinates are pixels of the 720x1280 screenshot. QML is Qt 5.6 / ES5. let/const, arrows, template strings, ?. and ?? are syntax errors. AGENTS.md. sailfish_docs for Silica."""
 
 
 def sfsim(*args, timeout=300):
@@ -76,7 +75,7 @@ PROJ = {"project_dir": {"type": "string", "description": "project folder (defaul
 
 TOOLS = [
     {"name": "sailfish_run",
-     "description": "Lint the QML, build the app, install it in the simulator and launch it (starts the simulator if needed). Returns build/lint errors, the app log after launch (QML errors show up here) and a screenshot. Call after every change.",
+     "description": "Lint, build, install, launch. Starts the simulator if needed. Returns build/lint errors, the app log after launch, and a screenshot. Call after every change.",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_screenshot", "description": "Screenshot of the simulator screen, in the phone's pixels (720x1600 on the default Jolla C2 screen).",
      "inputSchema": {"type": "object", "properties": {}}},
@@ -89,27 +88,27 @@ TOOLS = [
                      "properties": {"x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"},
                                     "y2": {"type": "number"}, "duration_ms": {"type": "integer", "default": 300}, **SHOT}}},
     {"name": "sailfish_ui",
-     "description": "List what the app shows: every visible text, button, menu item and text field with the pixel position of its centre. Use it to find what to tap. Works for apps made with `sfsim new`.",
+     "description": "Visible text, buttons, menu items and text fields, with the pixel position of each centre. Apps from `sfsim new`.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_tap_text",
      "description": "Tap the visible item whose text or label matches (exact match first, then substring), e.g. a button, menu item or list entry. Open pull-down menus first with sailfish_gesture pulley.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
-    {"name": "sailfish_type", "description": "Type text into the focused text field (tap the field first). US keyboard characters only; for anything else (accents, emoji, several lines) use sailfish_paste.",
+    {"name": "sailfish_type", "description": "Type into the focused text field (tap it first). US keyboard characters. Accents, emoji, several lines: sailfish_paste.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_paste",
      "description": "Put text on the phone's clipboard and paste it into the focused text field (tap the field first). Any characters, several lines.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_location",
-     "description": "Set the simulated GPS position that apps see through PositionSource (QtPositioning). Place name or latitude/longitude. With walk_kmh the phone moves there at that speed, one fix per second (navigation and fitness apps). Needs Permissions=Location in the app's .desktop file.",
+     "description": "GPS position apps see through PositionSource (QtPositioning). Place name or latitude/longitude. walk_kmh: move there, one fix per second. Needs Permissions=Location in the .desktop file.",
      "inputSchema": {"type": "object", "properties": {
          "place": {"type": "string", "enum": ["london", "helsinki", "tampere", "berlin", "paris", "new-york", "san-francisco", "tokyo"]},
          "latitude": {"type": "number"}, "longitude": {"type": "number"}, "altitude": {"type": "number"},
-         "walk_kmh": {"type": "number", "description": "move there at this speed instead of jumping"}}}},
+         "walk_kmh": {"type": "number", "description": "move there at this speed, one fix per second"}}}},
     {"name": "sailfish_key",
      "description": "Press keys: ret, esc, backspace, delete, tab, up, down, left, right, home, end, or chords like ctrl+a. Several keys separated by spaces.",
      "inputSchema": {"type": "object", "required": ["keys"], "properties": {"keys": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_gesture",
-     "description": "System gestures: home (leave the app, it keeps running as a cover on the home screen), close-app (quit the app being developed, e.g. to test a restart), back (go back one page), pulley (open the page's pull-down menu so you can tap an item), top-menu (system quick settings), unlock (dismiss the lock screen).",
+     "description": "System gestures: home (app stays as a cover), close-app (quit the app under development), back, pulley (pull-down menu), top-menu (quick settings), unlock (lock screen).",
      "inputSchema": {"type": "object", "required": ["name"],
                      "properties": {"name": {"type": "string", "enum": ["home", "close-app", "back", "pulley", "top-menu", "unlock"]}, **SHOT}}},
     {"name": "sailfish_rotate", "description": "Turn the simulated phone. Pages rotate only if they set allowedOrientations.",
@@ -119,12 +118,12 @@ TOOLS = [
      "description": "The app's log since it was last launched: console.log output, QML warnings/errors, Python tracebacks, crashes.",
      "inputSchema": {"type": "object", "properties": {**PROJ, "lines": {"type": "integer", "default": 150}}}},
     {"name": "sailfish_check",
-     "description": "Run Jolla's Harbour store validator on the built app (name, desktop file, sandbox permissions, allowed libraries and QML imports). Use before saying the app is ready to submit.",
+     "description": "Jolla's Harbour store validator on the built app (name, desktop file, sandbox permissions, allowed libraries and QML imports).",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
-    {"name": "sailfish_lint", "description": "Check the project's QML for syntax Qt 5.6 does not support (ES6+ JavaScript etc.) without building.",
+    {"name": "sailfish_lint", "description": "Check the project's QML for syntax Qt 5.6 does not support (ES6+ JavaScript etc.). Does not build.",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_docs",
-     "description": "Search the Sailfish Silica reference on the simulator (components, properties, examples). Use before guessing an API.",
+     "description": "Search the Sailfish Silica reference on the simulator (components, properties, examples).",
      "inputSchema": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}}},
     {"name": "sailfish_doc",
      "description": "Read one reference page in full: give the page name from sailfish_docs, or just the component name in lower case, e.g. 'silicalistview', 'pulldownmenu', 'textfield'.",
@@ -138,7 +137,7 @@ TOOLS = [
                      "properties": {"command": {"type": "string"}, "as_root": {"type": "boolean", "default": False}}}},
     {"name": "sailfish_apps", "description": "List the apps installed in the simulator (ids and names).",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "sailfish_launch", "description": "Launch an installed app by id (see sailfish_apps), e.g. to compare with a built-in Jolla app.",
+    {"name": "sailfish_launch", "description": "Launch an installed app by id (see sailfish_apps).",
      "inputSchema": {"type": "object", "required": ["app"], "properties": {"app": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_phone_run",
      "description": "Build the app and install and launch it on a real Sailfish phone (paired earlier with `sfsim phone setup`).",

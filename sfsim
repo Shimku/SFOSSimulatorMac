@@ -22,7 +22,7 @@
 #   sfsim rotate [left|right|portrait|landscape]   (also Cmd+Left/Right in the window)
 #   sfsim keyboard [on-screen|hidden]   show Sailfish's on-screen keyboard or not (Cmd+K)
 #   sfsim location [PLACE|LAT LON]  where the simulated GPS is (london, helsinki, tokyo, ...)
-#   sfsim location walk PLACE [KMH] move there, 5 km/h unless given (navigation and fitness apps)
+#   sfsim location walk PLACE [KMH] move there, 5 km/h unless given
 #   sfsim paste [TEXT]              TEXT or the Mac clipboard into the focused field (any characters)
 #   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
 #   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
@@ -186,7 +186,7 @@ Created $dest ($( [ $kind = cpp ] && echo "C++ and QML" || echo "QML and Python"
 Next:
   cd $slug
   sfsim run          # build it and open it in the simulator
-  claude             # or open the folder in Cursor / Codex (AGENTS.md + MCP)
+  claude             # Cursor / Codex: open the folder
 EOF
 }
 

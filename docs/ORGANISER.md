@@ -1,62 +1,40 @@
-# Workshops and hack days
+# Pairing a phone
 
-Install once with `./setup.sh`. Then `sfsim new "My App"` and `sfsim run`. Agents can drive the simulator through the project's MCP tools, or the `sfsim` CLI. `sfsim phone run` puts the same app on a real Jolla phone.
+`sfsim phone setup <ip>` once. Then from a project folder: `sfsim phone run`.
 
-Three commands: `sfsim new`, `sfsim run`, `sfsim phone run`.
+## Which phones
 
-## How it compares to what people know
-
-| | Xcode / Android Studio | Here |
-|---|---|---|
-| Install | App Store / installer | `git clone` + `./setup.sh` (10 min, once) |
-| New project | File > New | `sfsim new "Name"` |
-| Run | Run button | `sfsim run`, Cmd+R in the simulator, or Cmd+Shift+B in VS Code/Cursor |
-| Simulator | iOS Simulator / emulator | Sailfish Simulator.app (real Sailfish OS 5.1) |
-| Live preview | SwiftUI / Compose previews | `sfsim watch` (reloads on save) |
-| Logs | console | `sfsim logs -f` or File > App Log |
-| Agents | Copilot-style | AGENTS.md + `sailfish` MCP tools (build, run, tap, screenshot, docs) |
-| Device | cable + Run | `sfsim phone run` |
-| Simulated location | Debug > Location / extended controls | Device > Location, `sfsim location`, `sfsim location walk` |
-| Device sizes | device picker | Device > Screen (Jolla C2, Jolla C, Jolla Phone 2026) |
-
-## Before the session
-
-1. Test on at least three different Macs (M1, M2/M3, M4; different macOS versions): `./setup.sh`, then `sfsim selftest` (should say 19 passed). Keep the reports (`logs/selftest-*/report.txt`).
-2. Send people `docs/ATTENDEE-GUIDE.md` and ask them to install **at home** and run `sfsim selftest`. Twenty people downloading 2 GB each on venue Wi-Fi will not work.
-3. Decide the phone plan (below) and pair the phones.
-4. Ask Windows, Linux and Intel Mac users to install Jolla's official Sailfish SDK instead (it has an x86 emulator), or to pair with a Mac user.
-
-## The phones
-
-| Phone | Default apps (QML + Python) | `--cpp` apps |
+| Phone | QML + Python | `--cpp` |
 |---|---|---|
 | Jolla C2, Jolla Phone (2026) | yes | yes (aarch64) |
-| Jolla C, original Jolla | yes, if their Sailfish version has the components the app uses | no (32-bit) |
+| Jolla C, original Jolla | yes, if the Sailfish version has the components | no (32-bit) |
 
-Pair each phone once from a helper's Mac:
+1. Phone: Settings > Developer tools. Developer mode, Remote connection, a password. IP on Wi-Fi, or `192.168.2.15` over USB.
+2. Mac: `sfsim phone setup <ip>` (asks for that password, up to twice).
+3. `sfsim new "Phone Test" && cd phone-test && sfsim phone run`.
 
-1. On the phone: Settings > Developer tools: enable Developer mode and Remote connection, set a password, note the IP address (Wi-Fi) or use `192.168.2.15` over USB.
-2. On the Mac: `sfsim phone setup <ip>` (asks for that password, up to twice).
-3. Test: `sfsim new "Phone Test" && cd phone-test && sfsim phone run`.
+Venue Wi-Fi often has client isolation, so the laptop cannot talk to the phone. USB cable (developer mode is a network link at 192.168.2.15), or a travel router / hotspot.
 
-**Venue Wi-Fi often blocks laptops from talking to phones** (client isolation). Bring a USB cable (developer mode turns USB into a network link at 192.168.2.15), or a small travel router / phone hotspot that the phones and helper Macs join.
+## If it breaks
 
-## During the session
+`sfsim selftest`. Then `sfsim stop && sfsim start`. Then `sfsim reset` (wipes the simulator, not project folders).
 
-- Start with a 5-minute live demo: `sfsim new "Demo"`, `sfsim run`, then ask the agent for a feature and let it test it while you talk.
-- Help desk first steps: `sfsim selftest`, then `sfsim stop && sfsim start`, then `sfsim reset` (wipes the simulator, not their projects).
-- "The agent says it can't run sfsim": in Claude Code, the project's permissions and simulator tools only switch on after the person accepts the "trust this folder" prompt. Restart `claude` in the project folder and say yes, or approve `sfsim` once when asked. On company-managed laptops, a policy can block the simulator's MCP tools; the agent then uses the `sfsim` commands instead.
-- Typical agent mistakes and their fixes are in each project's `AGENTS.md`: modern JavaScript (Qt 5.6 only takes ES5), Qt Quick Controls instead of Silica, invented component properties. `sfsim run` catches the first with `qmllint` and the others in the app log.
+Claude Code: trust the folder, or the MCP tools stay off. Restart `claude` in the project and say yes. Company laptops sometimes block project MCP. Use `sfsim` on the command line.
 
-## Showing the app
+Mistakes that show up: ES6 in QML (Qt 5.6 is ES5), Qt Quick Controls, invented Silica properties. `sfsim run` runs `qmllint`. The rest is in the app log. `AGENTS.md` has the list.
 
-For each project, in its folder on a paired Mac: `sfsim phone run` (about 30 seconds). Or present from the Sailfish Simulator window (View > Zoom In makes it bigger on a projector; Cmd+S saves screenshots for slides).
+## Showing it
 
-## Known gaps
+`sfsim phone run` from the project folder, about 30 seconds. Or the Sailfish Simulator window. View > Zoom In. Cmd+S for a screenshot.
 
-- No camera, cellular, Bluetooth or NFC in the simulator. People who need those test on a phone. Sound and GPS work (GPS is simulated: Device > Location).
-- The default screen matches the Jolla C2 (720x1600). The Jolla Phone 2026 profile is approximate (its 1080x2400 layout drawn at 960x2134, because QEMU's VNC display stops at 2160 rows) and slower, since everything is software-rendered.
-- Copy from the phone to the Mac (Cmd+C) only works while an app made with `sfsim new` is in front: Sailfish hands the clipboard to the app in front and the keyboard only. Paste from the Mac works everywhere.
-- Software rendering: fine for normal apps, slow for 3D and video.
-- Tested so far on one Mac (M4 Pro, macOS 26.6.1).
-- This is an unofficial tool. It downloads Sailfish OS from Jolla's servers onto each Mac and does not redistribute it. Jolla has not commented on the approach.
+People should run `./setup.sh` and `sfsim selftest` on their own Mac first. Twenty people pulling 2 GB on venue Wi-Fi will not work. Test on more than one Mac if you can (M1, M2/M3, M4; different macOS). Keep `logs/selftest-*/report.txt`.
+
+Windows, Linux, Intel Mac: Jolla's Sailfish SDK.
+
+## Limits
+
+- No camera, cellular, Bluetooth, NFC. Sound and GPS work (Device > Location).
+- Default screen is Jolla C2 (720x1600). Jolla Phone 2026: 1080x2400 layout at 960x2134. VNC max 2160 rows. Software rendering, so that profile is slower.
+- Cmd+C to the Mac: `sfsim new` app in front. Paste from the Mac: everywhere.
+- Tested on one Mac (M4 Pro, macOS 26.6.1).
+- Unofficial. Downloads Sailfish OS from Jolla onto each Mac. Does not redistribute it. Jolla has not commented.
