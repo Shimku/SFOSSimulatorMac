@@ -534,6 +534,7 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       check "clipboard Mac to phone and back" "'$SFSIM' paste 'sfsim-clip-test' >/dev/null && '$SFSIM' copy | grep -q sfsim-clip-test"
       check "Harbour validator passes"       "'$SFSIM' check '$tproj/self-test'"
       check "launch a Jolla app (Notes)"     "'$SFSIM' launch jolla-notes | grep -q launched; rc=\$?; as_root '$GUEST stop jolla-notes'; (exit \$rc)"
+      check "Jolla Store opens"              "'$SFSIM' launch store-client | grep -q launched; rc=\$?; as_root '$GUEST stop store-client'; (exit \$rc)"
       check "rotate to landscape"            "as_root 'echo landscape > /run/sailfish-sim/orientation; sleep 1; grep -qx landscape /run/sailfish-sim/orientation.state'"
       sleep 2; qmp shot "$report/landscape.png" >/dev/null 2>&1
       as_root 'systemctl --failed --no-legend' 2>/dev/null | sed 's/^/failed unit: /' || true

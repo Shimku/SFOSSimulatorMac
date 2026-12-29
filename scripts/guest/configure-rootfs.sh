@@ -37,6 +37,9 @@ chown root:privileged /etc/location/location.conf; chmod 664 /etc/location/locat
 # Audio: QtMultimedia's resource-policy plugin asks ohmd for permission to play, and ohmd
 # needs a phone's policy package. Without the plugin, Audio/MediaPlayer/SoundEffect just play.
 rpm -e --nodeps qt5-qtmultimedia-plugin-resourcepolicy-resourceqt 2>/dev/null || true
+# Jolla Store (store-client) brings the OS update checker. The simulator's OS version comes
+# from its build, so never offer an OS update inside it.
+mkdir -p /etc/systemd/user && ln -sf /dev/null /etc/systemd/user/osupdate-check.timer
 # Create defaultuser the way /usr/lib/startup/start-autologin would on first boot,
 # queue its first-login oneshots, then mark the first-run wizard as done so the
 # emulator boots straight to the home screen.

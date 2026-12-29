@@ -15,7 +15,7 @@ This downloads Sailfish OS from Jolla and asks you to accept Jolla's terms. When
 sfsim selftest
 ```
 
-You should see `19 passed, 0 failed`. If it fails, look at the report it prints.
+You should see `20 passed, 0 failed`. If it fails, look at the report it prints.
 
 ## Make an app
 
@@ -89,6 +89,10 @@ sfsim check
 ```
 
 When it says **Ready for the Harbour store**, upload the `.rpm` from `RPMS/` at [harbour.jolla.com](https://harbour.jolla.com). Jolla reviews it.
+
+## Jolla Store
+
+Sign in with your Jolla account in Settings > Accounts, then open Store. Apps install as on a phone. `sfsim reset` signs you out and gives the simulator a new device ID.
 
 ## Limits
 

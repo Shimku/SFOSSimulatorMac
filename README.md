@@ -27,7 +27,7 @@ Jolla's SDK emulator is an x86 VirtualBox image and does not run on Apple Silico
 ```sh
 git clone https://github.com/Shimku/SFOSSimulatorMac.git && cd SFOSSimulatorMac
 ./setup.sh                 # once: about 12 minutes, builds everything on your Mac
-sfsim selftest             # about a minute, should say 19 passed, 0 failed
+sfsim selftest             # about a minute, should say 20 passed, 0 failed
 sfsim new "My App"
 cd my-app && sfsim run
 ```
@@ -35,6 +35,8 @@ cd my-app && sfsim run
 `setup.sh` shows Jolla's Sailfish OS Terms of Use. Type `accept`. **Sailfish Simulator** goes in `~/Applications`.
 
 `sfsim device` switches the screen: Jolla C2 (720 x 1600, the default), Jolla C (720 x 1280), or Jolla Phone 2026. Sound plays through the Mac speakers. `sfsim location helsinki` sets the GPS; `sfsim location walk` moves at 5 km/h. `sfsim check` is Jolla's Harbour validator. `sfsim phone setup` then `sfsim phone run` puts the same app on a real phone. `sfsim watch` reloads QML when you save.
+
+The Jolla Store works. Sign in with your Jolla account in Settings > Accounts, then open Store to install apps as on a phone.
 
 ## How it works
 
@@ -47,7 +49,7 @@ macOS (Apple Silicon)
      └─ rootfs: Jolla's aarch64 repos, installed with zypper from the SDK target
          ├─ graphics: Mesa llvmpipe on virtio-gpu, no libhybris
          ├─ input: a touchscreen and accelerometer made from QEMU's tablet
-         ├─ sound, GPS, clipboard, screen profiles, app launcher, docs search
+         ├─ sound, GPS, clipboard, screen profiles, Jolla Store, app launcher, docs search
          └─ dev: Jolla's gcc, SDK devel packages, sshd, a shared folder
 ```
 

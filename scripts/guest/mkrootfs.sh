@@ -15,6 +15,8 @@ PKGS=(
   # what a real device image gets: Lipstick home, Silica, Jolla apps
   patterns-sailfish-device-configuration-common
   patterns-sailfish-store-applications
+  # Jolla Store: works after signing in with a Jolla account in Settings > Accounts
+  store-client jolla-settings-accounts-extensions-jolla
   # graphics: Mesa llvmpipe on KMS instead of libhybris/hwcomposer
   mesa-llvmpipe mesa-llvmpipe-dri-swrast-driver mesa-llvmpipe-libEGL
   mesa-llvmpipe-libGLESv2 mesa-llvmpipe-libgbm qt5-plugin-platform-eglfs

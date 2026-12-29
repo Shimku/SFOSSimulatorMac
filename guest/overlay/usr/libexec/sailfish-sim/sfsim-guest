@@ -127,6 +127,19 @@ def launch(appid):
         argv = argv[1:]
         while argv and argv[0].startswith("-"):
             argv = argv[(2 if argv[0] in ("-p", "--profile") else 1):]
+    # Some say "invoker --type=silica-qt5 /usr/bin/app" (the Store): keep the booster type,
+    # drop the rest, since we call invoker ourselves
+    elif os.path.basename(argv[0]) == "invoker":
+        argv = argv[1:]
+        while argv and argv[0].startswith("-"):
+            o = argv.pop(0)
+            if o.startswith("--type="):
+                kind = o.split("=", 1)[1]
+            elif o in ("-t", "--type") and argv:
+                kind = argv.pop(0)
+            elif o in ("-a", "--application", "-d", "--delay", "-r", "--respawn",
+                       "-F", "--desktop-file", "-I", "--id") and argv:
+                argv.pop(0)
     if not argv:
         sys.exit("launch failed: cannot read Exec= in " + path)
     if not argv[0].startswith("/"):
