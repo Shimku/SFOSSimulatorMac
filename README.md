@@ -3,11 +3,12 @@
 A Sailfish OS simulator for Apple Silicon Macs. It runs the real OS (Sailfish OS 5.1) in a window.
 
 <p>
-  <img src="docs/screenshots/lockscreen.png" width="150" alt="Lock screen">
-  <img src="docs/screenshots/app-grid.png" width="150" alt="App grid">
-  <img src="docs/screenshots/settings.png" width="150" alt="Settings">
-  <img src="docs/screenshots/app-tip-split.png" width="150" alt="A tip splitting app built with the template">
-  <img src="docs/screenshots/jolla-c-app-grid.png" width="150" alt="The Jolla C screen size">
+  <img src="docs/screenshots/lockscreen.png" width="130" alt="Lock screen">
+  <img src="docs/screenshots/app-grid.png" width="130" alt="App grid">
+  <img src="docs/screenshots/incoming-call.png" width="130" alt="An incoming call from sfsim call">
+  <img src="docs/screenshots/messages.png" width="130" alt="An SMS from sfsim sms and a reply">
+  <img src="docs/screenshots/app-tip-split.png" width="130" alt="A tip splitting app built with the template">
+  <img src="docs/screenshots/jolla-c-app-grid.png" width="130" alt="The Jolla C screen size">
 </p>
 
 Click is a tap, drag is a swipe, and Alt-drag is a pinch. Type on the Mac keyboard. Cmd+V pastes, Cmd+Left / Cmd+Right rotate, Cmd+S saves a screenshot, Cmd+Shift+R records the screen. Lipstick, Silica and Jolla's own apps run on QEMU with Apple's Hypervisor framework.
