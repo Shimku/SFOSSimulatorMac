@@ -1,6 +1,7 @@
 // Simulator helper: lets `sfsim ui`, `sfsim tap-text` and AI tools see which texts and
-// controls are on screen and where, and `sfsim copy` / `sfsim paste` reach the clipboard. It only does something inside the Sailfish simulator
-// (it checks for /usr/libexec/sailfish-sim) and is idle on real phones. Keep it in the project.
+// controls are on screen and where, and `sfsim copy` / `sfsim paste` reach the clipboard.
+// It only does something inside the Sailfish simulator (it checks for
+// /usr/libexec/sailfish-sim/sfsim-guest) and is idle on real phones. Keep it in the project.
 import QtQuick 2.6
 import Sailfish.Silica 1.0
 import io.thp.pyotherside 1.5

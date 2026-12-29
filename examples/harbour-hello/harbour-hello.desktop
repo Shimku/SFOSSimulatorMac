@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Hello
-Icon=harbour-hello
-Exec=harbour-hello
-X-Nemo-Application-Type=silica-qt5
-
-[X-Sailjail]
-Sandboxing=Disabled

@@ -5,7 +5,6 @@ build/
 dist/
 *.app
 guest/overlay/usr/libexec/sailfish-sim/sfsim-inputd
-examples/*/RPMS/
 # disk images, kernels, archives and packages
 *.qcow2
 *.img

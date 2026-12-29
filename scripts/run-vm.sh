@@ -1,6 +1,7 @@
 #!/bin/bash
 # Boot the Sailfish OS guest on QEMU + HVF.
-#   run-vm.sh [--headless] [--disk FILE] [--ssh-port N] [--share DIR]
+#   run-vm.sh [--headless] [--disk FILE] [--ssh-port N] [--share DIR] [--screen WxH] [--kargs A,B]
+#             [--loadvm TAG]
 # DIR (default ~/SailfishShare) appears in the guest at /home/defaultuser/Shared
 # Serial log: logs/serial.log   Sockets (QMP, monitor, serial, VNC for the app): /tmp/sfsim-$UID/
 set -euo pipefail
@@ -8,7 +9,7 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 VM="$HERE/work/vm"
 SOCK="/tmp/sfsim-$(id -u)"; mkdir -p "$SOCK"   # macOS caps socket paths at 104 bytes
 DISK="$VM/sailfish.qcow2"; DISPLAY_OPT="cocoa"; SSH_PORT=2223
-SHARE="${SAILFISH_SIM_SHARE:-$HOME/SailfishShare}"
+SHARE="${SFSIM_SHARE:-$HOME/SailfishShare}"
 SCREEN=720x1600; KARGS=""; LOADVM=""
 while [ $# -gt 0 ]; do
   case "$1" in

@@ -23,7 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Sailfish Simulator</string>
   <key>CFBundleDisplayName</key><string>Sailfish Simulator</string>
-  <key>CFBundleIdentifier</key><string>io.github.sfsim.simulator</string>
+  <key>CFBundleIdentifier</key><string>io.github.shimku.sfossimulatormac</string>
   <key>CFBundleExecutable</key><string>SailfishSimulator</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>

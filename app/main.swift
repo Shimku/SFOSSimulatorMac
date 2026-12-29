@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 
 let sfsimHome: String = {
     if let h = Bundle.main.object(forInfoDictionaryKey: "SFSimHome") as? String { return h }
-    return ProcessInfo.processInfo.environment["SFSIM_HOME"] ?? (NSHomeDirectory() + "/sailfish-sim")
+    return ProcessInfo.processInfo.environment["SFSIM_HOME"] ?? (NSHomeDirectory() + "/SFOSSimulatorMac")
 }()
 let sfsim = sfsimHome + "/sfsim"
 let sockDir = "/tmp/sfsim-\(getuid())"
@@ -494,7 +494,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func simulatorStopped() {
         stopRecording()
-        win.showOverlay("The simulator stopped.\nDevice ▸ Start to boot it again.", busy: false)
+        win.showOverlay("The simulator stopped.\nDevice > Start to boot it again.", busy: false)
     }
 
     func syncOrientation() {
@@ -669,7 +669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let c = showConsole("Run: " + project.lastPathComponent)
         let job = Job(["run", project.path])
         job.onOutput = { c.append($0) }
-        job.run { st in c.append(st == 0 ? "\n✓ running\n" : "\n✗ exit \(st)\n") }
+        job.run { st in c.append(st == 0 ? "\nrunning\n" : "\nfailed (exit \(st))\n") }
     }
 
     /// The project last run from anywhere (Terminal, an AI tool, this app)
@@ -718,7 +718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let c = showConsole("Install")
         let job = Job(["deploy"] + rpms.map { $0.path })
         job.onOutput = { c.append($0) }
-        job.run { st in c.append(st == 0 ? "\n✓ installed: find it in the app grid\n" : "\n✗ exit \(st)\n") }
+        job.run { st in c.append(st == 0 ? "\ninstalled: find it in the app grid\n" : "\nfailed (exit \(st))\n") }
     }
 
     @objc func startSim(_ s: Any?) { boot() }

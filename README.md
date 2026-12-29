@@ -35,7 +35,7 @@ cd my-app && sfsim run
 
 `setup.sh` shows Jolla's Sailfish OS Terms of Use. Type `accept`. **Sailfish Simulator** goes in `~/Applications`.
 
-`sfsim device` switches the screen: Jolla C2 (720 x 1600, the default), Jolla C (720 x 1280), or Jolla Phone 2026. Sound plays through the Mac speakers. `sfsim location helsinki` sets the GPS; `sfsim location walk` moves at 5 km/h. `sfsim check` is Jolla's Harbour validator. `sfsim phone setup` then `sfsim phone run` puts the same app on a real phone. `sfsim watch` reloads QML when you save. `sfsim battery 15 charging` sets the battery. `sfsim record` records the screen to a video.
+`sfsim device` switches the screen: Jolla C2 (720x1600, the default), Jolla C (720x1280), or Jolla Phone 2026. Sound plays through the Mac speakers. `sfsim location helsinki` sets the GPS; `sfsim location walk LAT LON` walks there at 5 km/h. `sfsim check` is Jolla's Harbour validator. `sfsim phone setup` then `sfsim phone run` puts the same app on a real phone. `sfsim watch` reloads the app when you save. `sfsim battery 15 charging` sets the battery. `sfsim record` records the screen to a video.
 
 The Jolla Store works: sign in with your Jolla account in Settings > Accounts, then open Store.
 
@@ -59,11 +59,11 @@ macOS (Apple Silicon)
 
 `setup.sh` boots a Debian arm64 VM, unpacks the SDK target, installs Sailfish OS from Jolla's public repositories, builds the kernel, packs the disk image, then deletes the VM. [docs/INTERNALS.md](docs/INTERNALS.md)
 
-Timed on an M4 Pro (macOS 26.6.1): setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s. `sfsim stop` saves the phone and `sfsim start` resumes it in about 3 s, with apps still open. Build, install and launch an app takes 5 to 7 s. Graphics are Mesa llvmpipe, which is slow for 3D and video.
+Timed on an M4 Pro (macOS 26): setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s. `sfsim stop` saves the phone and `sfsim start` resumes it in about 3 s, with apps still open. Build, install and launch an app takes 5 to 7 s. Graphics are Mesa llvmpipe, which is slow for 3D and video.
 
 ## MCP
 
-`sfsim new` writes an `AGENTS.md` and an MCP config. `sfsim mcp` exposes 27 tools. The same actions are also `sfsim` commands.
+`sfsim new` writes an `AGENTS.md` and MCP configs for Claude Code and Cursor. `sfsim mcp` exposes 27 tools. The same actions are also `sfsim` commands.
 
 ## Limits
 
@@ -71,7 +71,7 @@ Timed on an M4 Pro (macOS 26.6.1): setup about 11.5 minutes, ~2 GB download. Boo
 - `sfsim phone` has only been tried against the simulator so far.
 - Graphics are software-rendered. No camera, Bluetooth or NFC.
 - Calls and SMS are simulated: no call audio, MMS or mobile data. The internet comes through the Mac.
-- The Jolla Phone 2026 screen is approximate: its 1080 x 2400 layout is drawn at 960 x 2134, because QEMU's VNC display stops at 2160 rows.
+- The Jolla Phone 2026 screen is approximate: its 1080x2400 layout is drawn at 960x2134, because QEMU's VNC display stops at 2160 rows.
 - Copying to the Mac works while an app from `sfsim new` is in front. Pasting from the Mac works everywhere.
 - No Android apps, Exchange, predictive text or Maps.
 

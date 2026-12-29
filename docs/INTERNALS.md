@@ -11,6 +11,8 @@ macOS (Apple Silicon)
          ├─ input: sfsim-inputd turns QEMU's tablet into a touchscreen and adds an accelerometer
          ├─ sound: Intel HD Audio to Core Audio, PulseAudio in the guest
          ├─ GPS: sfsim-gps, a Geoclue position provider fed by sfsim location
+         ├─ battery: the kernel's test battery and charger, set by sfsim battery
+         ├─ mobile network: ofono's phonesim as modem and SIM, sfsim-slot as its SIM slot
          ├─ clipboard: a session service that sfsim paste puts Mac text through
          ├─ screen: sfsim-device sets resolution, pixel ratio and artwork from the kernel command line
          ├─ sfsim-guest: launch apps, per-app logs, qmllint, docs/icon search
@@ -27,7 +29,7 @@ macOS (Apple Silicon)
 | Mac app | `app/*.swift`, `scripts/build-app.sh` |
 | Image | `scripts/build-image.sh`, `scripts/guest/*.sh` |
 | Packages | `scripts/guest/mkrootfs.sh` |
-| Guest | `guest/overlay/`, `guest/src/sfsim-inputd.c`, `guest/src/sfsim-gps.c` |
+| Guest | `guest/overlay/`, `guest/src/` (touchscreen and accelerometer, GPS, SIM slot, phonesim patch) |
 | Kernel | `kernel/sailfish-virt.config` |
 | Templates | `templates/` (`qml`, `cpp`, `agent`, `common`) |
 
@@ -46,7 +48,7 @@ macOS (Apple Silicon)
 
 ## Battery and recording
 
-- Battery: the kernel's test battery and charger (`CONFIG_TEST_POWER`), full and unplugged at boot (`test_power.*` on the kernel command line). `sfsim battery` writes `/sys/module/test_power/parameters`; mce and the status bar follow as on a phone.
+- Battery: the kernel's test battery and charger (`CONFIG_TEST_POWER`), full and unplugged at boot (`test_power.*` on the kernel command line). `sfsim battery` writes `/sys/module/test_power/parameters`; mce and the status bar pick up the change.
 - Recording: the window app (and `sfsim record`, which runs the app binary with `--record`) samples QEMU's VNC framebuffer 30 times a second into H.264 with AVFoundation. The video keeps the orientation the recording started in.
 
 ## Mobile network
@@ -60,7 +62,7 @@ macOS (Apple Silicon)
 
 ## Quick boot
 
-`sfsim stop` saves the running phone (RAM, devices and disk) as an internal snapshot in `user.qcow2` (`savevm`), and `sfsim start` starts QEMU with `-loadvm`. About 3 s instead of 8-20 s, with apps where they were.
+`sfsim stop` saves the running phone (RAM, devices and disk) as an internal snapshot in `user.qcow2` (`savevm`), and `sfsim start` starts QEMU with `-loadvm`. About 3 s instead of 8-11 s, with apps where they were.
 
 - The 9p shared folder blocks saving while mounted, so it is unmounted first and mounted again after the resume. A folder in use (a shell inside it) means a normal shutdown instead.
 - A save is used once: resuming deletes it (`delvm`). After a crash or a forced quit, the next start boots the disk as it is, like a phone after a power cut, never an older saved state.

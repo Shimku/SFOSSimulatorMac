@@ -17,7 +17,7 @@ Do not say a feature works until a screenshot shows it.
 | MCP tool | Terminal | What it does |
 |---|---|---|
 | `sailfish_run` | `sfsim run` | lint, build, install, launch; returns errors, log and screenshot |
-| `sailfish_screenshot` | `sfsim shot out.png` | screenshot in the phone's pixels (720x1600, a Jolla C2) |
+| `sailfish_screenshot` | `sfsim shot out.png` | screenshot in the phone's pixels (720x1600 on the default Jolla C2) |
 | `sailfish_ui` | `sfsim ui` | every visible text, button, menu item and field with its tap position |
 | `sailfish_tap_text` label | `sfsim tap-text "Save"` | tap the item with that text |
 | `sailfish_tap` x y | `sfsim tap X Y` | tap at pixel coordinates of the screenshot |
@@ -72,7 +72,7 @@ The QML engine is Qt 5.6. All of these are **syntax errors** or undefined:
 | `fetch()`, `Promise`, `Map`, `Set` | `XMLHttpRequest`, callbacks, plain objects |
 | `.includes()`, `.find()`, `.startsWith()`, `Object.assign()` | `indexOf() !== -1`, a loop, `indexOf() === 0`, copy keys in a loop |
 
-Keep JavaScript in QML small. **Put real logic in `python/app.py`** (modern Python 3.11 is fine there).
+Keep JavaScript in QML small. **Put real logic in `python/app.py`** (Python 3.11).
 
 ### QML imports and versions
 
@@ -104,7 +104,7 @@ Keep JavaScript in QML small. **Put real logic in `python/app.py`** (modern Pyth
 - GPS: apps get a position from `PositionSource`; set it with `sailfish_location` (central London by default).
 - Mobile network: the simulator has a modem and SIM (ofono's phonesim). Calls the app dials ring for 3 s, then answer (155 is busy). Test incoming calls and SMS with `sailfish_call` / `sailfish_sms`, and no signal or no SIM with `sailfish_network`.
 - Sound plays through the Mac speakers.
-- Not simulated: camera, Bluetooth, NFC, calls and SMS. Test those on a phone.
+- Not simulated: camera, Bluetooth, NFC, call audio, MMS and mobile data. Test those on a phone.
 
 ## Patterns
 
@@ -173,7 +173,7 @@ ConfigurationValue {
 // read units.value, write units.value = "imperial"
 ```
 
-The phone's position (needs `Location` in `Permissions=`; all lines below verified in this simulator):
+The phone's position (needs `Location` in `Permissions=`):
 
 ```qml
 import QtPositioning 5.4

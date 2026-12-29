@@ -40,6 +40,8 @@ sfsim run
 | Screen | Device > Screen: Jolla C2, Jolla C, Jolla Phone 2026 |
 | Run again | Cmd+R |
 
+New projects use `org.example` as the organisation in their data folder. To use your own, run `SFSIM_ORG=com.yourname sfsim new "My App"`.
+
 ## Agent
 
 ```sh
@@ -47,9 +49,9 @@ cd my-app
 claude
 ```
 
-In Cursor or Codex, open the project folder.
+In Cursor, open the project folder. Codex (`codex` in the folder) reads `AGENTS.md` and uses the `sfsim` commands listed there.
 
-> "Make this a shared shopping list: add items, tick them off, swipe to delete. Store items in Python with sqlite. Check it works in the simulator."
+> "Make this a shared shopping list: add items, tick them off, swipe to delete. Store items in Python with SQLite. Check it works in the simulator."
 
 When Claude Code asks whether you trust the folder, say yes. That turns on the project's MCP tools. `AGENTS.md` covers Silica and Qt 5.6 JavaScript.
 
@@ -87,7 +89,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 sfsim phone run
 ```
 
-This builds the app in the simulator, copies it to the phone and opens it. Pair once with `sfsim phone setup <phone-ip>`. The default template runs on any Jolla phone. `--cpp` needs a 64-bit phone (Jolla C2 or newer). More: [PHONE.md](PHONE.md).
+This builds the app in the simulator, copies it to the phone and opens it. Pair once with `sfsim phone setup <phone-ip>`. QML and Python apps are not tied to a CPU. `--cpp` apps need a 64-bit phone (Jolla C2 or newer). More: [PHONE.md](PHONE.md).
 
 ## Harbour
 
@@ -104,6 +106,14 @@ The simulator has a SIM on a simulated network (ofono's phonesim), so Phone, Mes
 ## Jolla Store
 
 Sign in with your Jolla account in Settings > Accounts, then open Store. `sfsim reset` signs you out and gives the simulator a new device ID.
+
+## If something fails
+
+Run `sfsim selftest` and read its report. Then try `sfsim stop --shutdown && sfsim start`, and last `sfsim stop && sfsim reset` (wipes the simulator, not your project folders).
+
+In Claude Code, trust the folder or the MCP tools stay off: restart `claude` in the project and say yes. Some company Macs block project MCP; use the `sfsim` commands instead.
+
+Common mistakes: ES6 in QML (Qt 5.6 is ES5), Qt Quick Controls, invented Silica properties. `sfsim run` runs `qmllint`, and the rest shows in the app log. `AGENTS.md` has the full list.
 
 ## Limits
 

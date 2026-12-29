@@ -10,7 +10,8 @@
 # Your app
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
 #   sfsim run [DIR]                 check, build, install and launch the app in DIR (default .)
-#   sfsim watch [DIR]               live QML: saving a .qml file restarts the app with it
+#   sfsim build [DIR]               build and install without launching
+#   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app with it
 #   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following)
 #   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
@@ -31,16 +32,16 @@
 #   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
 #   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
 #   sfsim apps | launch APP         list installed apps | start one
+#   sfsim docs WORDS | doc PAGE     search / read the Silica reference on the device
+#   sfsim icons [WORDS]             theme icon names to use as image://theme/NAME
+#   sfsim ssh [cmd] | root [cmd]    shell in the simulator as defaultuser | root
 #
-# Mobile network (simulated; Phone, Messages and your app see a real modem and SIM)
+# Mobile network (ofono's phonesim: Phone, Messages and your app see a modem and SIM)
 #   sfsim call [NUMBER|private] [NAME]   incoming call (default +447700900123) | sfsim call end
 #   sfsim sms NUMBER "text"         incoming SMS
 #   sfsim signal 0-100 | sim in|out | ussd "text"
 #   sfsim network [home|roaming|searching|denied|none [OPERATOR]]   no argument: show the state
 #   Calls you dial ring for 3 s, then answer. Dial 155 for busy, 199 to be called back.
-#   sfsim docs WORDS | doc PAGE     search / read the Silica reference on the device
-#   sfsim icons [WORDS]             theme icon names to use as image://theme/NAME
-#   sfsim ssh [cmd] | root [cmd]    shell in the simulator as defaultuser | root
 #
 # Real phone
 #   sfsim phone setup HOST          one-time: pair with a phone in developer mode (asks its password)
@@ -49,7 +50,7 @@
 #
 # Other
 #   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
-#   sfsim selftest                  boot a throwaway copy, check everything, write a report
+#   sfsim selftest                  boot a throwaway copy, run 35 checks, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
 set -euo pipefail
@@ -277,7 +278,7 @@ new_project() { # NAME [--cpp]
   local slug; slug=$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g;s/^-+//;s/-+$//;s/^harbour-//')
   [ -n "$slug" ] || die "pick a name with letters or digits"
   local id="harbour-$slug"   # Jolla's Harbour store requires the harbour- prefix
-  local org="${SFSIM_ORG:-org.hackday}"
+  local org="${SFSIM_ORG:-org.example}"
   local dest="$PWD/$slug" sname; sname=$(printf '%s' "$name" | sed 's/[&|\\]/\\&/g')
   [ -e "$dest" ] && die "$dest already exists"
   mkdir -p "$dest"
@@ -300,7 +301,7 @@ Created $dest ($( [ $kind = cpp ] && echo "C++ and QML" || echo "QML and Python"
 Next:
   cd $slug
   sfsim run          # build it and open it in the simulator
-  claude             # Cursor / Codex: open the folder
+  claude             # or codex, or open the folder in Cursor
 EOF
 }
 
@@ -338,7 +339,7 @@ EOF
       local arch; arch=$(on_phone 'uname -m')
       case "$(basename "$rpm")" in
         *.noarch.rpm) ;;
-        *.aarch64.rpm) [ "$arch" = aarch64 ] || die "this app has compiled code for aarch64, but the phone is $arch. QML/Python apps (sfsim new without --cpp) run on any phone." ;;
+        *.aarch64.rpm) [ "$arch" = aarch64 ] || die "this app has compiled code for aarch64, but the phone is $arch. QML/Python apps (sfsim new without --cpp) are not tied to a CPU." ;;
       esac
       echo "==> copying to the phone"
       scp "${PHONE_SSH[@]}" -P "$(phone_port)" "$rpm" "root@$(phone_host):/tmp/" >/dev/null
