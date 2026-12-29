@@ -125,7 +125,7 @@ echo "waiting for the builder to install its tools (first run: a few minutes)...
 step "Building Sailfish OS $SFOS (packages from Jolla's repos, kernel, disk image)"
 "$HERE/scripts/build-image.sh" 2>&1 | tee "$HERE/logs/build.log"
 [ -f "$W/vm/sailfish.qcow2" ] || die "image build failed; see logs/build.log"
-rm -f "$W/vm/user.qcow2"
+rm -f "$W/vm/user.qcow2" "$W/vm/user.quickboot"
 
 if [ $KEEP = 0 ]; then
   step "Removing the builder"

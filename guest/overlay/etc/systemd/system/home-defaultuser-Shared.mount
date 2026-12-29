@@ -2,6 +2,8 @@
 Description=Folder shared from the Mac (~/SailfishShare)
 ConditionVirtualization=vm
 After=local-fs.target
+# sfsim stop/start (quick boot) unmounts and remounts it within seconds of the phone's own clock
+StartLimitIntervalSec=0
 
 [Mount]
 What=share

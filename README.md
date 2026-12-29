@@ -27,7 +27,7 @@ Jolla's SDK emulator is an x86 VirtualBox image and does not run on Apple Silico
 ```sh
 git clone https://github.com/Shimku/SFOSSimulatorMac.git && cd SFOSSimulatorMac
 ./setup.sh                 # once: about 12 minutes, builds everything on your Mac
-sfsim selftest             # about a minute, should say 20 passed, 0 failed
+sfsim selftest             # about a minute, should say 28 passed, 0 failed
 sfsim new "My App"
 cd my-app && sfsim run
 ```
@@ -55,7 +55,7 @@ macOS (Apple Silicon)
 
 `setup.sh` boots a Debian arm64 VM, unpacks the SDK target, installs Sailfish OS from Jolla's public repositories, builds the kernel, packs the disk image, then deletes the VM. [docs/INTERNALS.md](docs/INTERNALS.md)
 
-Timed on an M4 Pro (macOS 26.6.1): setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s warm, 20 s on the first boot of a self-test. Build, install and launch an app takes 5 to 7 s. Graphics are Mesa llvmpipe, which is slow for 3D and video.
+Timed on an M4 Pro (macOS 26.6.1): setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s warm, 20 s on the first boot of a self-test. `sfsim stop` saves the phone and `sfsim start` resumes it in about 3 s, apps and all (quick boot). Build, install and launch an app takes 5 to 7 s. Graphics are Mesa llvmpipe, which is slow for 3D and video.
 
 ## MCP
 

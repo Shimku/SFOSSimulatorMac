@@ -9,7 +9,7 @@ VM="$HERE/work/vm"
 SOCK="/tmp/sfsim-$(id -u)"; mkdir -p "$SOCK"   # macOS caps socket paths at 104 bytes
 DISK="$VM/sailfish.qcow2"; DISPLAY_OPT="cocoa"; SSH_PORT=2223
 SHARE="${SAILFISH_SIM_SHARE:-$HOME/SailfishShare}"
-SCREEN=720x1600; KARGS=""
+SCREEN=720x1600; KARGS=""; LOADVM=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --headless) DISPLAY_OPT=none ;;
@@ -18,13 +18,15 @@ while [ $# -gt 0 ]; do
     --share) SHARE="$2"; shift ;;
     --screen) SCREEN="$2"; shift ;;
     --kargs) KARGS="$(echo "$2" | tr ',' ' ')"; shift ;;
+    --loadvm) LOADVM="-loadvm $2"; shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac; shift
 done
 mkdir -p "$HERE/logs" "$SHARE"
 # Sound to the Mac's speakers. One output stream only: no microphone, so macOS never asks.
+# Intel HD Audio rather than virtio-sound: QEMU cannot save a VM with virtio-sound (quick boot).
 if [ "${SFSIM_AUDIO:-1}" = 1 ]; then
-  AUDIO="-audiodev ${SFSIM_AUDIODEV:-coreaudio},id=snd0 -device virtio-sound-pci,audiodev=snd0,streams=1"
+  AUDIO="-audiodev ${SFSIM_AUDIODEV:-coreaudio},id=snd0,in.voices=0 -device intel-hda -device hda-output,audiodev=snd0"
 else
   AUDIO="-audiodev none,id=snd0"
 fi
@@ -44,4 +46,4 @@ exec qemu-system-aarch64 \
   -serial chardev:ser0 \
   -monitor unix:"$SOCK/monitor.sock",server=on,wait=off \
   -qmp unix:"$SOCK/qmp.sock",server=on,wait=off \
-  -vnc unix:"$SOCK/vnc.sock"
+  -vnc unix:"$SOCK/vnc.sock" $LOADVM

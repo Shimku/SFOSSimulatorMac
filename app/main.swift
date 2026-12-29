@@ -502,7 +502,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard startedHere else { win.disconnect(); return .terminateNow }
-        win.showOverlay("Shutting down…")
+        // stop saves the phone, so the next launch resumes it in a couple of seconds
+        win.showOverlay("Saving…")
         win.disconnect()
         Job(["stop"]).run { _ in NSApp.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
@@ -583,7 +584,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let dev = s.representedObject as? String, dev != currentDevice() else { return }
         win.showOverlay("Switching to \(s.title)…")
         win.disconnect()
-        Job.quick(["device", dev]) { _, _ in Job(["stop"]).run { _ in self.boot() } }
+        Job.quick(["device", dev]) { _, _ in Job(["stop", "--shutdown"]).run { _ in self.boot() } }
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -685,7 +686,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func restartSim(_ s: Any?) {
         win.showOverlay("Restarting…")
         win.disconnect()
-        Job(["stop"]).run { _ in self.boot() }
+        Job(["stop", "--shutdown"]).run { _ in self.boot() }
     }
     @objc func eraseSim(_ s: Any?) {
         let a = NSAlert()
@@ -695,7 +696,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard a.runModal() == .alertFirstButtonReturn else { return }
         win.showOverlay("Erasing…")
         win.disconnect()
-        Job(["stop"]).run { _ in Job(["reset"]).run { _ in self.boot() } }
+        Job(["stop", "--shutdown"]).run { _ in Job(["reset"]).run { _ in self.boot() } }
     }
     @objc func openGuide(_ s: Any?) { NSWorkspace.shared.open(URL(fileURLWithPath: sfsimHome + "/docs/GUIDE.md")) }
     @objc func openTerminalHelp(_ s: Any?) {

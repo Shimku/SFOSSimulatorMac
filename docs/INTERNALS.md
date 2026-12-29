@@ -9,7 +9,7 @@ macOS (Apple Silicon)
      └─ rootfs: Jolla's aarch64 repos, installed with zypper --root from the SDK target
          ├─ graphics: Mesa llvmpipe (kms_swrast) + Qt eglfs_kms on virtio-gpu, no libhybris
          ├─ input: sfsim-inputd turns QEMU's tablet into a touchscreen and adds an accelerometer
-         ├─ sound: virtio-sound to Core Audio, PulseAudio in the guest
+         ├─ sound: Intel HD Audio to Core Audio, PulseAudio in the guest
          ├─ GPS: sfsim-gps, a Geoclue position provider fed by sfsim location
          ├─ clipboard: a session service that sfsim paste puts Mac text through
          ├─ screen: sfsim-device sets resolution, pixel ratio and artwork from the kernel command line
@@ -38,11 +38,22 @@ macOS (Apple Silicon)
 - Rotation: uinput accelerometer, `sensord.conf.d`, `/etc/xdg/QtProject/Sensors.conf`. Qt registers no sensorfw backends if those are missing.
 - `ssu re 5.1.0.11`. The image ships with release `latest`, which is not on Jolla's server.
 - Docs kept: `rpm.install.excludedocs = no`.
-- Sound: virtio-sound through Core Audio. QtMultimedia's resource-policy plugin is removed. It asks ohmd, and ohmd wants a phone policy package. Audio/MediaPlayer/SoundEffect then play.
+- Sound: QEMU's Intel HD Audio (`intel-hda` + `hda-output`, no microphone) through Core Audio. Not virtio-sound: QEMU cannot save a VM that has it, which quick boot needs. QtMultimedia's resource-policy plugin is removed. It asks ohmd, and ohmd wants a phone policy package. Audio/MediaPlayer/SoundEffect then play.
 - GPS: geoclue-master (Geoclue 0.12) via QtPositioning. `sfsim-gps` reads `/run/sailfish-sim/location` every second, computes speed and heading. Location services on, agreement accepted.
 - `sfsim device` picks resolution, Silica pixel ratio, icon set. `sfsim-device.service` applies them from the kernel command line before the session.
 - Clipboard: Lipstick shows it to the keyboard and the app in front. A background service can set it. Reading goes through the Inspector in `sfsim new` projects.
 - `defaultuser` created at build the way `start-autologin` would. First-run wizard marked done. connman Wired on.
+
+## Quick boot
+
+`sfsim stop` saves the running phone (RAM, devices and disk) as an internal snapshot in `user.qcow2` (`savevm`), and `sfsim start` starts QEMU with `-loadvm`. About 3 s instead of 8-20 s, with apps where they were.
+
+- The 9p shared folder blocks saving while mounted, so it is unmounted first and mounted again after the resume. A folder in use (a shell inside it) means a normal shutdown instead.
+- A save is used once: resuming deletes it (`delvm`). After a crash or a forced quit, the next start boots the disk as it is, like a phone after a power cut, never an older saved state.
+- `work/vm/user.quickboot` records what the save was made with: QEMU binary, kernel, base image, screen profile, sound setting and `run-vm.sh`. If any differs, the start boots fresh. So does a failed restore.
+- The clock: the guest RTC counts whole seconds and a resumed clock stopped at the save. `scripts/timesync.py` runs a short NTP-style exchange over one ssh session after every start, so the phone matches the Mac to a few ms.
+- By the phone's own clock, the last mount was seconds ago, which trips systemd's start limit after a few resumes: the mount unit has `StartLimitIntervalSec=0`, and `sfsim` runs `reset-failed` before mounting.
+- While saved, `user.qcow2` holds about 1 GB more. `sfsim stop --shutdown` powers off instead, `sfsim start --cold` drops the save, `SFSIM_QUICKBOOT=0` turns it off.
 
 ## Notes
 

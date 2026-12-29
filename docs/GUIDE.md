@@ -15,7 +15,7 @@ This downloads Sailfish OS from Jolla and asks you to accept Jolla's terms. When
 sfsim selftest
 ```
 
-You should see `20 passed, 0 failed`. If it fails, look at the report it prints.
+You should see `28 passed, 0 failed`. If it fails, look at the report it prints.
 
 ## Make an app
 
@@ -71,7 +71,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim location helsinki` | GPS (`sfsim location 60.17 24.94`) |
 | `sfsim location walk tampere 50` | move at 50 km/h |
 | `sfsim device c` | Jolla C (`c2`, `c`, `phone`); restart after |
-| `sfsim stop` / `sfsim start` | stop or start the simulator |
+| `sfsim stop` / `sfsim start` | stop saves the phone, start resumes it in about 3 s (`--cold`: boot fresh) |
 | `sfsim reset` | wipe the simulator |
 
 ## Phone
