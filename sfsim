@@ -2,7 +2,7 @@
 # sfsim: the Sailfish OS simulator for Apple Silicon Macs.
 #
 # Simulator
-#   sfsim start [--headless] [--cold]   resume where you left off (about 2 s) or boot (about 10 s)
+#   sfsim start [--headless] [--cold]   resume where you left off (about 3 s) or boot (about 10 s)
 #                                   --headless: no window; --cold: boot fresh, dropping the saved phone
 #   sfsim stop [--shutdown]         save the phone for a quick resume (--shutdown: power it off)
 #   sfsim status | reset            is it up? | wipe back to the clean image
@@ -18,6 +18,7 @@
 #
 # Driving the phone (CLI and MCP)
 #   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
+#   sfsim record [FILE.mov] [SECONDS]   screen recording (H.264); without SECONDS until Ctrl+C
 #   sfsim tap X Y | swipe X1 Y1 X2 Y2 [ms] | type "text" | key NAME...
 #   sfsim ui | tap-text "label"     what is on screen (texts, buttons, fields + positions) | tap by label
 #   sfsim gesture home|close-app|back|pulley|top-menu|unlock
@@ -25,10 +26,18 @@
 #   sfsim keyboard [on-screen|hidden]   show Sailfish's on-screen keyboard or not (Cmd+K)
 #   sfsim location [PLACE|LAT LON]  where the simulated GPS is (london, helsinki, tokyo, ...)
 #   sfsim location walk PLACE [KMH] move there, 5 km/h unless given
+#   sfsim battery [0-100] [charging|discharging|full]   simulated battery; no argument: its state
 #   sfsim paste [TEXT]              TEXT or the Mac clipboard into the focused field (any characters)
 #   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
 #   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
 #   sfsim apps | launch APP         list installed apps | start one
+#
+# Mobile network (simulated; Phone, Messages and your app see a real modem and SIM)
+#   sfsim call [NUMBER|private] [NAME]   incoming call (default +447700900123) | sfsim call end
+#   sfsim sms NUMBER "text"         incoming SMS
+#   sfsim signal 0-100 | sim in|out | ussd "text"
+#   sfsim network [home|roaming|searching|denied|none [OPERATOR]]   no argument: show the state
+#   Calls you dial ring for 3 s, then answer. Dial 155 for busy, 199 to be called back.
 #   sfsim docs WORDS | doc PAGE     search / read the Silica reference on the device
 #   sfsim icons [WORDS]             theme icon names to use as image://theme/NAME
 #   sfsim ssh [cmd] | root [cmd]    shell in the simulator as defaultuser | root
@@ -189,6 +198,37 @@ qb_resumed() { # DISK: the phone is back: use up the save (also frees its space 
   # start_vm then catches the clock up and remounts the shared folder.
   rm -f "$(qb_file "$1")"
   qb_hmp "delvm $QB_TAG" >/dev/null || true
+}
+
+# --- self-test helpers for the simulated mobile network: each goes through ofono, telepathy-ring
+# and the phone's history database, so it proves what an app would see ---
+st_wait() { for _ in $(seq 1 "$1"); do eval "$2" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+st_net_sim() {   # Sailfish treats the simulated modem as its SIM, and the cellular account is on
+  st_wait 30 "as_root 'dbus-send --system --print-reply --dest=org.ofono / org.nemomobile.ofono.ModemManager.GetAll' | grep -q '\"/phonesim\"' &&
+    as_user \"\$SESSION_ENV; mc-tool show ring/tel/phonesim\" | grep -q 'Enabled: enabled'"
+}
+st_net_sms() {   # [TEXT]
+  local t="${1:-sfsim selftest SMS}"
+  "$SFSIM" sms +447700900999 "$t" >/dev/null &&
+    st_wait 15 "as_user \"\$SESSION_ENV; commhistory-tool listgroups\" | grep -q '$t'"
+}
+st_battery() {   # the level and charger reach mce, as a phone's battery would
+  local rc=1
+  "$SFSIM" battery 15 charging >/dev/null &&
+    st_wait 10 "as_root 'mcetool' | grep -E -i 'battery.*(level|capacity).*15' >/dev/null && as_root 'mcetool' | grep -i -E 'charger.*(on|connected)'" && rc=0
+  "$SFSIM" battery 100 discharging >/dev/null
+  return $rc
+}
+st_net_call_in() {   # rings, the caller hangs up: a missed call in the history
+  "$SFSIM" call +447700900998 >/dev/null && sleep 2 && "$SFSIM" call end >/dev/null &&
+    st_wait 15 "as_user \"\$SESSION_ENV; commhistory-tool listcalls\" | grep -q 447700900998"
+}
+st_net_call_out() {   # dialled through Sailfish's voicecall service: rings 3 s, then answers
+  local rc=1
+  as_user "$SESSION_ENV; dbus-send --session --print-reply --dest=org.nemomobile.voicecall / org.nemomobile.voicecall.VoiceCallManager.dial string:/org/freedesktop/Telepathy/Account/ring/tel/phonesim string:01632960999" >/dev/null 2>&1 &&
+    st_wait 10 "as_root 'dbus-send --system --print-reply --dest=org.ofono /phonesim org.ofono.VoiceCallManager.GetCalls' | grep -q '\"active\"'" && rc=0
+  as_root 'dbus-send --system --print-reply --dest=org.ofono /phonesim org.ofono.VoiceCallManager.HangupAll' >/dev/null 2>&1
+  return $rc
 }
 
 # --- projects ---
@@ -520,6 +560,35 @@ if hit: print(hit["x"], hit["y"])' "$*")
     as_root "systemctl restart mce; sleep 2; mcetool --set-tklock-mode=unlocked >/dev/null 2>&1" || true
     echo "on-screen keyboard: $( [ "$mode" = on-screen ] && echo shown || echo hidden while the Mac keyboard is attached)"
     ;;
+  battery)
+    need_running
+    P=/sys/module/test_power/parameters; set_cmd=""
+    for a in "$@"; do case "$a" in
+      [0-9]|[0-9][0-9]|100) set_cmd="$set_cmd echo $a > $P/battery_capacity;" ;;
+      charging) set_cmd="$set_cmd echo on > $P/ac_online; echo charging > $P/battery_status;" ;;
+      discharging|unplugged) set_cmd="$set_cmd echo off > $P/ac_online; echo discharging > $P/battery_status;" ;;
+      full) set_cmd="$set_cmd echo on > $P/ac_online; echo full > $P/battery_status; echo 100 > $P/battery_capacity;" ;;
+      *) die "usage: sfsim battery [0-100] [charging|discharging|full]" ;;
+    esac; done
+    as_root "[ -d $P ]" 2>/dev/null || die "this image has no simulated battery yet: run $HERE/setup.sh again"
+    as_root "$set_cmd printf 'battery %s%%, %s, charger %s\n' \$(cat $P/battery_capacity) \$(cat $P/battery_status) \$(cat $P/ac_online)"
+    ;;
+  record)
+    need_running
+    bin="$APP/Contents/MacOS/SailfishSimulator"
+    [ -x "$bin" ] || die "recording uses Sailfish Simulator.app: build it with $HERE/scripts/build-app.sh"
+    out="${1:-$HOME/Desktop/Sailfish Recording $(date '+%Y-%m-%d at %H.%M.%S').mov}"
+    case "$out" in *.mov|*.mp4|*.m4v) ;; *) out="$out.mov" ;; esac
+    if [ -n "${2:-}" ]; then exec "$bin" --record "$out" --seconds "$2"; else exec "$bin" --record "$out"; fi
+    ;;
+  call|sms|signal|sim|ussd|network)
+    need_running
+    if [ "$cmd" = call ] && [ "${1:-}" = end ]; then set -- end
+    elif [ "$cmd" = network ] && [ $# -eq 0 ]; then set -- status
+    else set -- "$cmd" "$@"; fi
+    # arguments as a JSON list on stdin, so any text (an SMS) arrives as it is
+    python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" | as_root "$GUEST net -"
+    ;;
   paste)
     need_running
     text="${*:-$(pbpaste)}"; [ -n "$text" ] || die "nothing to paste (the Mac clipboard is empty)"
@@ -619,6 +688,12 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       check "Harbour validator passes"       "'$SFSIM' check '$tproj/self-test'"
       check "launch a Jolla app (Notes)"     "'$SFSIM' launch jolla-notes | grep -q launched; rc=\$?; as_root '$GUEST stop jolla-notes'; (exit \$rc)"
       check "Jolla Store opens"              "'$SFSIM' launch store-client | grep -q launched; rc=\$?; as_root '$GUEST stop store-client'; (exit \$rc)"
+      check "mobile network: SIM in Sailfish" st_net_sim
+      check "mobile network: incoming SMS"   st_net_sms
+      check "mobile network: incoming call"  st_net_call_in
+      check "mobile network: outgoing call"  st_net_call_out
+      check "battery (sfsim battery)"        st_battery
+      check "screen recording"               "'$SFSIM' record '$report/recording.mov' 2 && [ -s '$report/recording.mov' ]"
       check "rotate to landscape"            "as_root 'echo landscape > /run/sailfish-sim/orientation; sleep 1; grep -qx landscape /run/sailfish-sim/orientation.state'"
       sleep 2; qmp shot "$report/landscape.png" >/dev/null 2>&1
       # quick boot: save, wait, resume. /run is a tmpfs, so the mark survives a resume but not a boot.
@@ -630,6 +705,7 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       check "quick boot: clock matches the Mac" "python3 '$HERE/scripts/timesync.py' ssh \"\${SSHOPTS[@]}\" root@127.0.0.1 | grep -qE 'corrected [+-]0\.0[0-4]'"
       check "quick boot: shared folder back"   "as_root 'mountpoint -q /home/defaultuser/Shared'"
       check "quick boot: network"              "as_root 'curl -sfI https://releases.jolla.com/ -o /dev/null'"
+      check "quick boot: mobile network"       "st_net_sms 'sfsim selftest SMS after resume'"
       check "quick boot: save used up"         "[ ! -f '$(qb_file "$tdisk")' ] && ! qb_has_snapshot '$tdisk'"
       stop_vm; start_vm "$tdisk" --headless   # a second round: systemd's start limits once tripped here
       check "quick boot: second resume"        "as_root 'grep -q sfsim-quickboot /run/sfsim-selftest-mark && mountpoint -q /home/defaultuser/Shared'"

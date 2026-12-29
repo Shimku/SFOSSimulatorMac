@@ -8,7 +8,7 @@ APP="$DEST/Sailfish Simulator.app"
 B="$HERE/work/app-build"
 rm -rf "$B"; mkdir -p "$B/iconset.iconset"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos13.0" -o "$B/SailfishSimulator" \
-  "$HERE"/app/*.swift -framework AppKit -framework UniformTypeIdentifiers
+  "$HERE"/app/*.swift -framework AppKit -framework UniformTypeIdentifiers -framework AVFoundation -framework CoreMedia -framework CoreVideo
 for s in 16 32 128 256 512; do
   sips -z $s $s "$HERE/app/AppIcon.png" --out "$B/iconset.iconset/icon_${s}x${s}.png" >/dev/null
   sips -z $((s*2)) $((s*2)) "$HERE/app/AppIcon.png" --out "$B/iconset.iconset/icon_${s}x${s}@2x.png" >/dev/null
@@ -31,7 +31,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>2</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>Unofficial community tool. Sailfish OS is a trademark of Jollyboys Ltd.</string>
+  <key>NSHumanReadableCopyright</key><string>Unofficial community tool. Sailfish OS is a trademark of Jolla Mobile Ltd.</string>
   <key>SFSimHome</key><string>$HERE</string>
 </dict></plist>
 PLIST

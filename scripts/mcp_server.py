@@ -104,6 +104,29 @@ TOOLS = [
          "place": {"type": "string", "enum": ["london", "helsinki", "tampere", "berlin", "paris", "new-york", "san-francisco", "tokyo"]},
          "latitude": {"type": "number"}, "longitude": {"type": "number"}, "altitude": {"type": "number"},
          "walk_kmh": {"type": "number", "description": "move there at this speed, one fix per second"}}}},
+    {"name": "sailfish_record",
+     "description": "Record the simulator screen to a video (H.264 .mov) for the given number of seconds, while you or the user use the app. Returns the file path.",
+     "inputSchema": {"type": "object", "required": ["seconds"], "properties": {
+         "seconds": {"type": "number", "minimum": 1, "maximum": 600},
+         "file": {"type": "string", "description": "output path (default: the Desktop)"}}}},
+    {"name": "sailfish_call",
+     "description": "The simulated mobile network calls the phone (the Phone app rings), or hangs up. Calls the app dials ring for 3 s, then answer; 155 is busy, 199 calls back. Answer an incoming call by swiping its handle sideways.",
+     "inputSchema": {"type": "object", "properties": {
+         "number": {"type": "string", "description": "caller's number (default +447700900123), or 'private' for a withheld number"},
+         "name": {"type": "string", "description": "caller name from the network (ofono's Name; the Phone app shows contact names instead)"},
+         "end": {"type": "boolean", "description": "the other side hangs up every call instead"}}}},
+    {"name": "sailfish_sms",
+     "description": "An SMS arrives from the simulated mobile network (Messages shows it; apps see it through ofono/commhistory). Any characters.",
+     "inputSchema": {"type": "object", "required": ["number", "text"],
+                     "properties": {"number": {"type": "string"}, "text": {"type": "string"}}}},
+    {"name": "sailfish_network",
+     "description": "The simulated mobile network and SIM: signal strength, registration (home, roaming, searching, denied, none), operator name, SIM in or out, a network (USSD) message. No arguments: the current state.",
+     "inputSchema": {"type": "object", "properties": {
+         "signal": {"type": "integer", "minimum": 0, "maximum": 100},
+         "registration": {"type": "string", "enum": ["home", "roaming", "searching", "denied", "none"]},
+         "operator": {"type": "string", "description": "operator name (with registration)"},
+         "sim": {"type": "string", "enum": ["in", "out"]},
+         "ussd": {"type": "string", "description": "a network message shown as a Service message"}}}},
     {"name": "sailfish_key",
      "description": "Press keys: ret, esc, backspace, delete, tab, up, down, left, right, home, end, or chords like ctrl+a. Several keys separated by spaces.",
      "inputSchema": {"type": "object", "required": ["keys"], "properties": {"keys": {"type": "string"}, **SHOT}}},
@@ -175,6 +198,26 @@ def call(name, a):
     if name == "sailfish_paste":
         rc, out = sfsim("paste", a["text"])
         return after_action(a, out, 0.5), rc != 0
+    if name == "sailfish_record":   # an empty file means the default on the Desktop
+        rc, out = sfsim("record", a.get("file") or "", "%g" % a["seconds"], timeout=int(a["seconds"]) + 60)
+        return text(out), rc != 0
+    if name == "sailfish_call":
+        rc, out = sfsim("call", "end") if a.get("end") else sfsim("call", a.get("number") or "+447700900123", *([a["name"]] if a.get("name") else []))
+        return text(out), rc != 0
+    if name == "sailfish_sms":
+        rc, out = sfsim("sms", a["number"], a["text"])
+        return text(out), rc != 0
+    if name == "sailfish_network":
+        outs, failed = [], False
+        steps = []
+        if a.get("sim"): steps.append(("sim", a["sim"]))
+        if a.get("registration"): steps.append(("network", a["registration"]) + ((a["operator"],) if a.get("operator") else ()))
+        if a.get("signal") is not None: steps.append(("signal", str(a["signal"])))
+        if a.get("ussd"): steps.append(("ussd", a["ussd"]))
+        for st in steps or [("network",)]:
+            rc, out = sfsim(*st)
+            outs.append(out.strip()); failed = failed or rc != 0
+        return text("\n".join(outs)), failed
     if name == "sailfish_location":
         if a.get("place"):
             target = [a["place"]]

@@ -15,7 +15,7 @@ This downloads Sailfish OS from Jolla and asks you to accept Jolla's terms. When
 sfsim selftest
 ```
 
-You should see `28 passed, 0 failed`. If it fails, look at the report it prints.
+You should see `35 passed, 0 failed`. If it fails, look at the report it prints.
 
 ## Make an app
 
@@ -65,11 +65,18 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim docs pulldownmenu` | search the Silica docs |
 | `sfsim ui` | what is on screen |
 | `sfsim shot screen.png` | screenshot |
+| `sfsim record` | record the screen to a .mov (`sfsim record clip.mov 10` for 10 s; Cmd+Shift+R in the window) |
 | `sfsim check` | Harbour validator |
 | `sfsim keyboard` | on-screen keyboard (Cmd+K) |
 | `sfsim paste "text"` | paste (empty: Mac clipboard) |
 | `sfsim location helsinki` | GPS (`sfsim location 60.17 24.94`) |
 | `sfsim location walk tampere 50` | move at 50 km/h |
+| `sfsim call` / `sfsim call end` | someone calls (`sfsim call +44... "Name"`, `sfsim call private`) / hangs up |
+| `sfsim sms +447700900123 "text"` | an SMS arrives |
+| `sfsim signal 20` | signal strength in % |
+| `sfsim network roaming` | `home`, `roaming`, `searching`, `denied`, `none`; no argument: the state |
+| `sfsim sim out` | take the SIM out (`in` puts it back) |
+| `sfsim battery 15 charging` | battery level and charger (`discharging`, `full`); no argument: the state |
 | `sfsim device c` | Jolla C (`c2`, `c`, `phone`); restart after |
 | `sfsim stop` / `sfsim start` | stop saves the phone, start resumes it in about 3 s (`--cold`: boot fresh) |
 | `sfsim reset` | wipe the simulator |
@@ -90,14 +97,18 @@ sfsim check
 
 When it says **Ready for the Harbour store**, upload the `.rpm` from `RPMS/` at [harbour.jolla.com](https://harbour.jolla.com). Jolla reviews it.
 
+## Calls and SMS
+
+The simulator has a SIM on a simulated network (ofono's phonesim), so Phone, Messages and apps that use telephony work. A call you dial rings for 3 s, then answers. 155 is busy, and 199 calls you back 5 s later. The name in `sfsim call NUMBER NAME` is what the network sends; the Phone app shows the name from Contacts instead. There is no sound on calls.
+
 ## Jolla Store
 
-Sign in with your Jolla account in Settings > Accounts, then open Store. Apps install as on a phone. `sfsim reset` signs you out and gives the simulator a new device ID.
+Sign in with your Jolla account in Settings > Accounts, then open Store. `sfsim reset` signs you out and gives the simulator a new device ID.
 
 ## Limits
 
 - Graphics are software-rendered. 3D and video are slow.
 - Sound plays through the Mac speakers. GPS is Device > Location. Apps that use those need `Location` or `Audio` in `Permissions=` in the `.desktop` file.
-- No camera, cellular, Bluetooth or NFC.
+- No camera, Bluetooth or NFC. Cellular is simulated: calls and SMS, no call audio, MMS or mobile data.
 - `~/SailfishShare` on the Mac is `/home/defaultuser/Shared` in the simulator.
 - Sailfish OS is a trademark of Jolla. This simulator is unofficial.

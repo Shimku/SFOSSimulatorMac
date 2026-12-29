@@ -1,0 +1,14 @@
+#!/bin/sh
+# Power on the simulator's modem once phonesim listens on port 12345 (ofono lets only root
+# do this). On power-up ofono connects to phonesim, and phonesim then offers its control
+# scripts on D-Bus. Nothing powers it otherwise if phonesim came up after ofono.
+o="dbus-send --system --print-reply --dest=org.ofono"
+for _ in $(seq 1 100); do grep -qE ":3039 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && break; sleep 0.2; done
+for _ in $(seq 1 100); do $o / org.ofono.Manager.GetModems 2>/dev/null | grep -q '"/phonesim"' && break; sleep 0.2; done
+$o /phonesim org.ofono.Modem.SetProperty string:Powered variant:boolean:true >/dev/null 2>&1
+for _ in $(seq 1 100); do
+  $o /phonesim org.ofono.Modem.SetProperty string:Online variant:boolean:true >/dev/null 2>&1 && exit 0
+  sleep 0.2
+done
+echo "sfsim-modem-up: the simulated modem did not come online" >&2
+exit 0

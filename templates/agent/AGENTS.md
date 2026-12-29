@@ -28,6 +28,10 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_gesture` name | `sfsim gesture home` | `home`, `close-app` (quit the app, e.g. to test a restart), `back`, `pulley` (open the pull-down menu), `top-menu` |
 | `sailfish_rotate` | `sfsim rotate landscape` | turn the phone |
 | `sailfish_location` | `sfsim location helsinki` | set the GPS position apps see; `walk_kmh` / `sfsim location walk` moves the phone |
+| `sailfish_record` seconds | `sfsim record clip.mov 10` | record the screen to a video |
+| `sailfish_call` | `sfsim call +447700900123` | the simulated network calls the phone; `end` / `sfsim call end` hangs up |
+| `sailfish_sms` number text | `sfsim sms +447700900123 "text"` | an SMS arrives |
+| `sailfish_network` | `sfsim signal 20`, `sfsim sim out` | signal, registration, operator, SIM in/out, USSD message; no arguments: the state |
 | `sailfish_logs` | `sfsim logs` | this app's log since it was launched |
 | `sailfish_docs` query | `sfsim docs "pull down menu"` | search the official Silica reference on the device |
 | `sailfish_doc` page | `sfsim doc pulldownmenu` | read one reference page (properties, signals, examples) |
@@ -98,6 +102,7 @@ Keep JavaScript in QML small. **Put real logic in `python/app.py`** (modern Pyth
 
 - Screen: 720x1600, Jolla C2. `sfsim device` for Jolla C or Jolla Phone 2026. Size with `Theme.*`, not pixel numbers.
 - GPS: apps get a position from `PositionSource`; set it with `sailfish_location` (central London by default).
+- Mobile network: the simulator has a modem and SIM (ofono's phonesim). Calls the app dials ring for 3 s, then answer (155 is busy). Test incoming calls and SMS with `sailfish_call` / `sailfish_sms`, and no signal or no SIM with `sailfish_network`.
 - Sound plays through the Mac speakers.
 - Not simulated: camera, Bluetooth, NFC, calls and SMS. Test those on a phone.
 

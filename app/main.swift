@@ -451,6 +451,7 @@ final class SimWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var win: SimWindow!
     var console: Console?
+    var recorder: ScreenRecorder?
     var startedHere = false
     var lastProject: URL? {
         get { UserDefaults.standard.url(forKey: "lastProject") }
@@ -492,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func simulatorStopped() {
+        stopRecording()
         win.showOverlay("The simulator stopped.\nDevice ▸ Start to boot it again.", busy: false)
     }
 
@@ -501,6 +503,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if recorder != nil {   // save the recording first, then quit as usual
+            stopRecording { NSApp.terminate(nil) }
+            return .terminateCancel
+        }
         guard startedHere else { win.disconnect(); return .terminateNow }
         // stop saves the phone, so the next launch resumes it in a couple of seconds
         win.showOverlay("Saving…")
@@ -588,6 +594,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(recordScreen(_:)) {
+            item.title = recorder == nil ? "Record Screen" : "Stop Recording"
+        }
         if item.action == #selector(setScreen(_:)) {
             item.state = (item.representedObject as? String) == currentDevice() ? .on : .off
         }
@@ -610,6 +619,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 try? p.run(); p.waitUntilExit()
             }
             NSSound(named: "Grab")?.play()
+        }
+    }
+
+    /// File > Record Screen: the phone's screen to a .mov on the Desktop, until chosen again
+    @objc func recordScreen(_ s: Any?) {
+        if recorder != nil { stopRecording(); return }
+        guard let c = win.screen.client else { NSSound.beep(); return }
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
+        let url = URL(fileURLWithPath: NSHomeDirectory() + "/Desktop/Sailfish Recording \(f.string(from: Date())).mov")
+        do {
+            let r = try ScreenRecorder(client: c, url: url, rotation: [0, 270, 180, 90][win.orientation])
+            r.start()
+            recorder = r
+            win.window?.title = "Sailfish Simulator (recording)"
+        } catch {
+            let a = NSAlert(); a.messageText = "Could not start recording"; a.informativeText = error.localizedDescription; a.runModal()
+        }
+    }
+
+    func stopRecording(then: (() -> Void)? = nil) {
+        guard let r = recorder else { then?(); return }
+        recorder = nil
+        win.window?.title = "Sailfish Simulator"
+        r.finish { err in
+            if let err {
+                let a = NSAlert(); a.messageText = "Could not save the recording"; a.informativeText = err.localizedDescription; a.runModal()
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([r.url])
+            }
+            then?()
         }
     }
 
@@ -730,6 +769,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             .separator(),
             item("App Log", #selector(appLog(_:)), "l", [.command, .shift]),
             item("Save Screenshot", #selector(screenshot(_:)), "s"),
+            item("Record Screen", #selector(recordScreen(_:)), "r", [.command, .shift]),
             .separator(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
@@ -773,6 +813,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 }
 
+if CommandLine.arguments.contains("--record") { recordFromCommandLine(CommandLine.arguments) }
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

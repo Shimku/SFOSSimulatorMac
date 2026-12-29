@@ -1,0 +1,6 @@
+[Unit]
+Description=Simulator: private D-Bus for the simulated mobile network's control scripts
+
+[Service]
+ExecStartPre=/bin/mkdir -p /run/sailfish-sim
+ExecStart=/usr/bin/dbus-daemon --session --nofork --nopidfile --address=unix:path=/run/sailfish-sim/phonesim-bus

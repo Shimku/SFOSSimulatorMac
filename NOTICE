@@ -5,7 +5,7 @@ Licensed under the Apache License, Version 2.0 (see LICENSE). The project templa
 templates/ are licensed under MIT No Attribution (see templates/LICENSE).
 
 This is an unofficial community project. It is not affiliated with, endorsed by or
-supported by Jolla. "Sailfish", "Sailfish OS" and "Jolla" are trademarks of Jollyboys Ltd
+supported by Jolla. "Sailfish", "Sailfish OS" and "Jolla" are trademarks of Jolla Mobile Ltd
 and are used only to describe compatibility.
 
 This repository contains no Jolla software, images or artwork. setup.sh downloads Sailfish
@@ -13,3 +13,8 @@ OS packages and the Sailfish SDK target from Jolla's public servers onto the use
 computer. That software remains under Jolla's own terms (the Sailfish OS Terms of Use and
 the Sailfish SDK developer agreement), which the user must read and accept. Do not
 redistribute the images it builds.
+
+The simulated mobile network is ofono's phonesim (GPL-2.0). setup.sh downloads phonesim 2.1
+from git.kernel.org and builds it into the image on the user's computer; this repository
+holds only a change to it, guest/src/phonesim-sailfish.patch, which is licensed GPL-2.0-only
+like phonesim itself.

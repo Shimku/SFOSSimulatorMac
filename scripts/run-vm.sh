@@ -24,6 +24,8 @@ while [ $# -gt 0 ]; do
 done
 mkdir -p "$HERE/logs" "$SHARE"
 # Sound to the Mac's speakers. One output stream only: no microphone, so macOS never asks.
+# The kernel's test battery (sfsim battery changes it later): full, on battery
+BATTERY="test_power.battery_capacity=100 test_power.ac_online=off test_power.usb_online=off test_power.battery_status=discharging"
 # Intel HD Audio rather than virtio-sound: QEMU cannot save a VM with virtio-sound (quick boot).
 if [ "${SFSIM_AUDIO:-1}" = 1 ]; then
   AUDIO="-audiodev ${SFSIM_AUDIODEV:-coreaudio},id=snd0,in.voices=0 -device intel-hda -device hda-output,audiodev=snd0"
@@ -33,7 +35,7 @@ fi
 exec qemu-system-aarch64 \
   -name Sailfish -M virt -accel hvf -cpu host -smp 4 -m 3G \
   -kernel "$VM/Image" \
-  -append "root=/dev/vda rw console=ttyAMA0 video=Virtual-1:$SCREEN loglevel=4 audit=0 $KARGS" \
+  -append "root=/dev/vda rw console=ttyAMA0 video=Virtual-1:$SCREEN loglevel=4 audit=0 $BATTERY $KARGS" \
   -drive if=virtio,format=qcow2,discard=unmap,file="$DISK" \
   -device virtio-gpu-pci,xres=${SCREEN%x*},yres=${SCREEN#*x} \
   -device qemu-xhci -device usb-tablet -device usb-kbd \

@@ -1,0 +1,18 @@
+[Unit]
+Description=Simulator: mobile network (ofono phonesim) for calls, SMS and signal
+Requires=sailfish-sim-phonesim-bus.service
+Wants=ofono.service
+After=sailfish-sim-phonesim-bus.service ofono.service
+
+[Service]
+# phonesim's script interface only exists with its control panel (-gui); the minimal
+# platform draws that panel nowhere
+Environment=QT_QPA_PLATFORM=minimal
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/sailfish-sim/phonesim-bus
+ExecStart=/usr/libexec/sailfish-sim/phonesim -p 12345 -gui /usr/share/phonesim/default.xml
+ExecStartPost=/usr/libexec/sailfish-sim/sfsim-modem-up
+Restart=on-failure
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

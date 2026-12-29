@@ -1,0 +1,203 @@
+phonesim-sailfish.patch: builds ofono's phonesim 2.1 for the simulator's mobile network.
+SPDX-License-Identifier: GPL-2.0-only (a change to phonesim, which is GPL-2.0)
+
+scripts/guest/configure-rootfs.sh downloads phonesim 2.1 from git.kernel.org, checks it,
+applies this and builds it inside the rootfs. This patch is all the repo keeps of phonesim.
+
+- Qt 5.6 (Sailfish OS): compat.h (qAsConst, qOverload), a qmake project, no
+  tabStopDistance in the .ui, setMSecsSinceEpoch instead of setSecsSinceEpoch.
+- Scripts: every named control is a script global (QJSEngine does not expose child
+  widgets by name, so the tabCall.gbIncomingCall... paths in doc/scriptable.txt fail).
+- Defaults: no voicemail waiting; network name "Simulator" and no SIM provider name (it
+  would show as "Simulator (Simulator)"); a 15-digit test IMEI (352099001761481, the GSMA
+  example) instead of 1234567890.
+- SMS timestamps carry the real time zone (upstream writes a fixed +10:00).
+- Outgoing calls ring for 3 s, then answer, except phonesim's special test numbers
+  (upstream leaves them dialling until someone presses a button in the control panel).
+
+diff --git a/compat.h b/compat.h
+new file mode 100644
+index 0000000..b4baebc
+--- /dev/null
++++ b/compat.h
+@@ -0,0 +1,15 @@
++// Builds phonesim (written for Qt >= 5.10) against Sailfish OS's Qt 5.6.
++#pragma once
++#include <QtGlobal>
++#if QT_VERSION < QT_VERSION_CHECK(5, 7, 0)
++#include <type_traits>
++// qAsConst (Qt 5.7)
++template <typename T> constexpr typename std::add_const<T>::type &qAsConst(T &t) noexcept { return t; }
++template <typename T> void qAsConst(const T &&) = delete;
++// qOverload<Args...>(&Class::method): picks the overload taking Args (Qt 5.7; needs C++14)
++template <typename... Args> struct QtCompatOverload {
++    template <typename R, typename T>
++    constexpr auto operator()(R (T::*ptr)(Args...)) const noexcept -> decltype(ptr) { return ptr; }
++};
++template <typename... Args> constexpr QtCompatOverload<Args...> qOverload = {};
++#endif
+diff --git a/phonesim.pro b/phonesim.pro
+new file mode 100644
+index 0000000..dad7de6
+--- /dev/null
++++ b/phonesim.pro
+@@ -0,0 +1,11 @@
++# qmake build for Sailfish OS (Qt 5.6)
++TEMPLATE = app
++TARGET = phonesim
++QT += core gui xml network qml dbus widgets
++CONFIG += c++14 release
++INCLUDEPATH += src
++DEFINES += VERSION=\\\"2.1\\\"
++QMAKE_CXXFLAGS += -include $$PWD/compat.h
++SOURCES += $$files(src/*.cpp) src/comp128.c src/aes.c
++HEADERS += $$files(src/*.h)
++FORMS += src/controlbase.ui
+diff --git a/src/callmanager.cpp b/src/callmanager.cpp
+index 40f9b3b..5f9ded2 100644
+--- a/src/callmanager.cpp
++++ b/src/callmanager.cpp
+@@ -161,6 +161,26 @@ bool CallManager::command( const QString& cmd )
+             QTimer::singleShot( 1000, this, &CallManager::dialingToConnected );
+         } else if ( number.startsWith( "06123" ) ) {
+             QTimer::singleShot( 1000, this, &CallManager::dialingToAlerting );
++        } else {
++            // Any other number rings for 3 seconds, then answers (only this call, if it is
++            // still waiting: the user may have hung up and dialled again meanwhile)
++            const int id = info.id;
++            QTimer::singleShot( 1000, this, [this, id] {
++                int i = indexForId( id );
++                if ( i >= 0 && callList[i].state == CallState_Dialing ) {
++                    callList[i].state = CallState_Alerting;
++                    sendState( callList[i] );
++                    emit callStatesChanged( &callList );
++                }
++            } );
++            QTimer::singleShot( 4000, this, [this, id] {
++                int i = indexForId( id );
++                if ( i >= 0 && ( callList[i].state == CallState_Dialing || callList[i].state == CallState_Alerting ) ) {
++                    callList[i].state = CallState_Active;
++                    sendState( callList[i] );
++                    emit callStatesChanged( &callList );
++                }
++            } );
+         }
+ 
+     // Data call - phone number 696969
+diff --git a/src/control.cpp b/src/control.cpp
+index 817a0b2..64fdfd8 100644
+--- a/src/control.cpp
++++ b/src/control.cpp
+@@ -663,6 +663,16 @@ Script::Script(QObject *obj, Ui_ControlBase *ui) : QDBusAbstractAdaptor(obj)
+ 
+     QJSValue qsTab9 = engine.newQObject(ui->tab_9);
+     engine.globalObject().setProperty("tabCall", qsTab9);
++
++    /* QJSEngine, unlike QtScript before it, does not expose child widgets by name, so the
++       tabCall.gbIncomingCall.leCaller style paths above stop at the tab. Make every named
++       control a global too: leCaller.text = "123"; pbIncomingCall.click(); */
++    const QList<QObject *> controls = obj->findChildren<QObject *>();
++    for (QObject *o : controls) {
++        const QString name = o->objectName();
++        if (!name.isEmpty() && !engine.globalObject().hasProperty(name))
++            engine.globalObject().setProperty(name, engine.newQObject(o));
++    }
+ }
+ 
+ void Script::SetPath(const QString &path, const QDBusMessage &msg)
+diff --git a/src/controlbase.ui b/src/controlbase.ui
+index c2acbf6..8e7a661 100644
+--- a/src/controlbase.ui
++++ b/src/controlbase.ui
+@@ -382,9 +382,6 @@
+          <property name="tabChangesFocus">
+           <bool>true</bool>
+          </property>
+-         <property name="tabStopDistance">
+-          <double>40.000000000000000</double>
+-         </property>
+          <property name="acceptRichText">
+           <bool>false</bool>
+          </property>
+diff --git a/src/default.xml b/src/default.xml
+index 3273b56..ff71b5e 100644
+--- a/src/default.xml
++++ b/src/default.xml
+@@ -54,7 +54,7 @@
+     <set name="GMR" value="REV1"/>
+ 
+     <!-- Serial number -->
+-    <set name="GSN" value="1234567890"/>
++    <set name="GSN" value="352099001761481"/>
+ 
+     <!-- SIM card id -->
+     <set name="IMSI" value="246813579"/>
+@@ -93,7 +93,7 @@
+     <set name="OPFORMAT" value="0"/>
+ 
+     <!-- GCF Operator List, format <status(1:available,2:current,3:forbidden)>,"<alphanum.operator name>","<short operator name>","<MCC/MNC num>"-->
+-    <set name="OP1" value="T-MeeGo"/>
++    <set name="OP1" value="Simulator"/>
+     <set name="OP1PLMN" value="23401"/>
+     <set name="OP1STATE" value="2"/>
+ 
+@@ -3495,7 +3495,7 @@ OK</response>
+ </file>
+ 
+ <file name="EFspn">
+-    03 6F 46 6F 6E 6F FF FF FF FF FF FF FF FF FF FF FF
++    00 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF
+ </file>
+ 
+ <file name="EFmsisdn" recordsize="28">
+@@ -3588,7 +3588,7 @@ OK</response>
+ </file>
+ 
+ <file name="EFmwis" recordsize="6">
+-    01 01 00 00 00 00
++    00 00 00 00 00 00
+ </file>
+ 
+ <file name="EFmbdn" recordsize="48">
+@@ -3681,7 +3681,7 @@ OK</response>
+ </file>
+ 
+ <file name="EFcphs_mwis">
+-    5A 55
++    55 55
+ </file>
+ 
+ <file name="EFdir" recordsize="33">
+diff --git a/src/qsmsmessage.cpp b/src/qsmsmessage.cpp
+index 8665096..d85fc19 100644
+--- a/src/qsmsmessage.cpp
++++ b/src/qsmsmessage.cpp
+@@ -1837,7 +1837,14 @@ void QPDUMessage::setTimeStamp(const QDateTime &dt)
+         appendOctet((unsigned char) ( (((tArr[i]/10)%10) & 0x0F) | (((tArr[i]%10) & 0x0F)<<4) ) );
+     }
+ 
+-    appendOctet(0x04); //arbitrary random timezone
++    // Time zone: quarter hours from UTC as two swapped BCD digits, bit 3 the sign (23.040
++    // 9.2.3.11). It used to be a fixed +10:00, which put every SMS hours off.
++    int q = dt.offsetFromUtc() / 900;
++    int a = q < 0 ? -q : q;
++    unsigned char tz = (unsigned char) ( (((a/10)%10) & 0x07) | (((a%10) & 0x0F)<<4) );
++    if ( q < 0 )
++        tz |= 0x08;
++    appendOctet(tz);
+ }
+ 
+ QDateTime QPDUMessage::timeStamp()
+diff --git a/src/qwsppdu.cpp b/src/qwsppdu.cpp
+index d636b5c..d3631f4 100644
+--- a/src/qwsppdu.cpp
++++ b/src/qwsppdu.cpp
+@@ -437,7 +437,7 @@ QString QWspDateTime::dateString(QDateTime d)
+ QDateTime QWspDateTime::fromGmtTime_t(quint32 t)
+ {
+     QDateTime dt;
+-    dt.setSecsSinceEpoch(t + timeZoneDiff());
++    dt.setMSecsSinceEpoch(qint64(t + timeZoneDiff()) * 1000);
+     return dt;
+ }
+ 

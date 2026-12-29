@@ -66,6 +66,14 @@ final class VNCClient {
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 
+    /// Copies the framebuffer (BGRX) into a buffer of the same size; false if the size differs.
+    func copyFrame(into dst: UnsafeMutableRawPointer, bytesPerRow: Int, width w: Int, height h: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard let fb, w == width, h == height else { return false }
+        for row in 0..<h { memcpy(dst + row * bytesPerRow, fb + row * w * 4, w * 4) }
+        return true
+    }
+
     // MARK: client -> server
 
     func pointer(x: Int, y: Int, buttons: UInt8) {

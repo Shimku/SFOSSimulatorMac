@@ -17,6 +17,10 @@ PKGS=(
   patterns-sailfish-store-applications
   # Jolla Store: works after signing in with a Jolla account in Settings > Accounts
   store-client jolla-settings-accounts-extensions-jolla
+  # Phone, Messages and cellular settings, on the simulated mobile network (phonesim and the
+  # sfsim-slot ofono plugin, built in configure-rootfs.sh with the devel packages below)
+  patterns-sailfish-cellular-apps qt5-qtwidgets-devel qt5-qtxml-devel qt5-qtdbus-devel
+  qt5-qtdeclarative-devel qt5-qtnetwork-devel ofono-devel
   # graphics: Mesa llvmpipe on KMS instead of libhybris/hwcomposer
   mesa-llvmpipe mesa-llvmpipe-dri-swrast-driver mesa-llvmpipe-libEGL
   mesa-llvmpipe-libGLESv2 mesa-llvmpipe-libgbm qt5-plugin-platform-eglfs

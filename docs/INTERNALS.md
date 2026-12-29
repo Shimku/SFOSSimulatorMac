@@ -44,6 +44,20 @@ macOS (Apple Silicon)
 - Clipboard: Lipstick shows it to the keyboard and the app in front. A background service can set it. Reading goes through the Inspector in `sfsim new` projects.
 - `defaultuser` created at build the way `start-autologin` would. First-run wizard marked done. connman Wired on.
 
+## Battery and recording
+
+- Battery: the kernel's test battery and charger (`CONFIG_TEST_POWER`), full and unplugged at boot (`test_power.*` on the kernel command line). `sfsim battery` writes `/sys/module/test_power/parameters`; mce and the status bar follow as on a phone.
+- Recording: the window app (and `sfsim record`, which runs the app binary with `--record`) samples QEMU's VNC framebuffer 30 times a second into H.264 with AVFoundation. The video keeps the orientation the recording started in.
+
+## Mobile network
+
+- phonesim (ofono's modem simulator, GPL-2.0) is downloaded from git.kernel.org at build time, checked against a hash of its files (the tarball is generated on the fly), patched (`guest/src/phonesim-sailfish.patch`: Qt 5.6, scripts, defaults, an SMS time zone fix, outgoing calls that answer) and built in the rootfs.
+- `sailfish-sim-phonesim.service` runs it on 127.0.0.1:12345 with Qt's minimal platform, its script interface on a private D-Bus (`/run/sailfish-sim/phonesim-bus`). ofono's built-in phonesim driver connects to it (`/etc/ofono/phonesim.conf`). Only root may power ofono modems, so `sfsim-modem-up` powers it once phonesim listens.
+- `sfsim-slot.so`, an external ofono plugin (`guest/src/sfsim-slot.c`), registers `/phonesim` as a SIM slot. Without a slot, `org.nemomobile.ofono.ModemManager` lists no modems: calls work, but Messages says the SIM cannot send SMS and Settings shows no SIM.
+- `patterns-sailfish-cellular-apps` adds Phone, telepathy-ring, mms-engine and the cellular settings. The `radio` user, which a phone's adaptation creates, is made at build for the provisioning service. telepathy-ring's mission-control plugin enables the `ring/tel/phonesim` account when ofono announces the modem.
+- `sfsim call|sms|signal|network|sim|ussd` run `sfsim-guest net`, which scripts phonesim's control panel (with JSON-quoted strings; phonesim answers bad input with a modal dialog, so input is checked first).
+- `sfsim launch` opens apps with `X-Maemo-Service` by calling that method, the way the launcher does: the call reaches the running or prestarted instance. Starting a second copy (the Phone app is prestarted) made the duplicate hang up outgoing calls.
+
 ## Quick boot
 
 `sfsim stop` saves the running phone (RAM, devices and disk) as an internal snapshot in `user.qcow2` (`savevm`), and `sfsim start` starts QEMU with `-loadvm`. About 3 s instead of 8-20 s, with apps where they were.

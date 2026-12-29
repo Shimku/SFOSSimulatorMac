@@ -10,7 +10,9 @@
   sfsim-guest doc PAGE              print one reference page as text
   sfsim-guest apps                  list installed apps (desktop files)
   sfsim-guest icons [WORDS]         theme icon names for image://theme/...
+  sfsim-guest net ACTION ...        the simulated mobile network (as root; see net() below)
 """
+import json
 import glob
 import html
 import os
@@ -100,24 +102,70 @@ def stop(appid):
             time.sleep(0.1)
 
 
+def dbus_launch(service, objpath, method):
+    """Start an app the way the launcher does when its desktop file names a D-Bus service
+    (X-Maemo-Service): call that method, which D-Bus-activates the app's single instance.
+    Apps the session keeps prestarted (Phone) would otherwise end up running twice. The
+    arguments follow the method's signature. False if the call did not go through."""
+    import shlex
+    import xml.etree.ElementTree as ET
+    iface, name = method.rsplit(".", 1)
+    q = shlex.quote
+    xml = as_user("gdbus introspect --session --xml --dest %s --object-path %s" % (q(service), q(objpath))).stdout
+    sig = None
+    try:
+        for i in ET.fromstring(xml).findall("interface"):
+            if i.get("name") == iface:
+                for m in i.findall("method"):
+                    if m.get("name") == name:
+                        sig = "".join(a.get("type") for a in m.findall("arg") if a.get("direction", "in") == "in")
+    except ET.ParseError:
+        return False
+    args = {"": "", "as": "'@as []'", "s": "''", "a{sv}": "'@a{sv} {}'"}.get(sig)
+    if args is None:
+        return False
+    r = as_user("gdbus call --session --dest %s --object-path %s --method %s %s" % (q(service), q(objpath), q(method), args))
+    return r.returncode == 0
+
+
 def launch(appid):
     path = desktop_file(appid)
-    stop(appid)
+    exe, kind = None, "silica-qt5"
+    service = method = None
+    objpath = "/"
+    for line in open(path, errors="replace"):
+        if line.startswith("Exec="):
+            exe = line.split("=", 1)[1].strip()
+        elif line.startswith("X-Nemo-Application-Type="):
+            kind = line.split("=", 1)[1].strip()
+        elif line.startswith("X-Maemo-Service="):
+            service = line.split("=", 1)[1].strip()
+        elif line.startswith("X-Maemo-Method="):
+            method = line.split("=", 1)[1].strip()
+        elif line.startswith("X-Maemo-Object-Path="):
+            objpath = line.split("=", 1)[1].strip()
     # answer the first-launch permission prompt in advance, as `sfsim run` does
     if any(l.startswith("[X-Sailjail]") for l in open(path, errors="replace")):
         approve(appid, quiet=True)
     t0 = time.time()
     with open(STATE % appid, "w") as f:
         f.write(str(t0))
-    # Start it the way the launcher does (invoker, which also applies the sailjail sandbox),
-    # minus the single-instance check: with several sandboxed QML apps that check mistakes
-    # one sailfish-qml app for another and the new one never opens.
-    exe, kind = None, "silica-qt5"
-    for line in open(path, errors="replace"):
-        if line.startswith("Exec="):
-            exe = line.split("=", 1)[1].strip()
-        elif line.startswith("X-Nemo-Application-Type="):
-            kind = line.split("=", 1)[1].strip()
+    # Apps started over D-Bus (most of Jolla's) open the way the launcher opens them: the call
+    # reaches the running or prestarted instance, so nothing is stopped first.
+    if service and method and "." in method and dbus_launch(service, objpath, method):
+        for _ in range(150):
+            p = pids(appid)
+            if p:
+                with open(STATE % appid, "w") as f:
+                    f.write("%s %s" % (t0, " ".join(map(str, p))))
+                print("launched %s (pid %s)" % (appid, p[0]))
+                return
+            time.sleep(0.1)
+    # Others (apps from sfsim new among them) restart: stop, then start the way the launcher
+    # does (invoker, which also applies the sailjail sandbox), minus the single-instance check:
+    # with several sandboxed QML apps that check mistakes one sailfish-qml app for another and
+    # the new one never opens.
+    stop(appid)
     if not exe:
         sys.exit("launch failed: no Exec= line in " + path)
     # Jolla's own apps say "sailjail -p NAME.desktop /usr/bin/app": invoker applies the
@@ -324,6 +372,123 @@ def apps():
         print("%-40s %s" % (os.path.basename(f)[:-8], name))
 
 
+# --- the simulated mobile network: phonesim (sailfish-sim-phonesim.service) behind ofono ---
+# phonesim takes scripts against its (invisible) control panel on a private D-Bus; every
+# named control of the panel is a script global (guest/src/phonesim-sailfish.patch).
+PHONESIM_BUS = "unix:path=/run/sailfish-sim/phonesim-bus"
+PHONESIM_SCRIPTS = "/run/sailfish-sim/phonesim-scripts"
+DEFAULT_CALLER = "+447700900123"   # Ofcom's range for drama: never a real line
+NETWORK_STATES = {"none": 0, "home": 1, "searching": 2, "denied": 3, "unknown": 4, "roaming": 5}
+
+
+def ofono(path, method, *args):
+    return run(["dbus-send", "--system", "--print-reply", "--dest=org.ofono", path, method] + list(args))
+
+
+def modem_has(interface, timeout=20):
+    """Wait until the simulated modem offers an ofono interface (it is not there for a few
+    seconds after boot, or while the SIM is out or the network down)."""
+    end = time.time() + timeout
+    while True:
+        r = ofono("/phonesim", "org.ofono.Modem.GetProperties")
+        if r.returncode == 0 and ('"%s"' % interface) in r.stdout:
+            return True
+        if time.time() > end:
+            return False
+        time.sleep(0.3)
+
+
+def phonesim(js, timeout=20):
+    """Run a script in phonesim's control panel; returns what the script evaluates to."""
+    os.makedirs(PHONESIM_SCRIPTS, exist_ok=True)
+    name = "sfsim-%d.js" % os.getpid()
+    path = os.path.join(PHONESIM_SCRIPTS, name)
+    with open(path, "w") as f:
+        f.write(js)
+    env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=PHONESIM_BUS)
+    base = ["dbus-send", "--session", "--print-reply", "--dest=org.ofono.phonesim", "/"]
+    end = time.time() + timeout
+    try:
+        while True:   # the script interface appears once ofono has connected to phonesim
+            r = run(base + ["org.ofono.phonesim.Script.SetPath", "string:" + PHONESIM_SCRIPTS], env=env)
+            if r.returncode == 0:
+                r = run(base + ["org.ofono.phonesim.Script.Run", "string:" + name], env=env)
+                break
+            if time.time() > end:
+                break
+            time.sleep(0.5)
+    finally:
+        os.unlink(path)
+    if r.returncode != 0:
+        sys.exit("the simulated network did not answer: " + (r.stderr.strip() or r.stdout.strip()))
+    m = re.search(r'string "(.*)"\s*$', r.stdout, re.S)
+    return m.group(1) if m else ""
+
+
+def net(a):
+    """call [NUMBER|private] [NAME] | end | sms NUMBER TEXT | signal 0-100 |
+    network home|roaming|searching|denied|none [OPERATOR] | sim in|out | ussd TEXT | status"""
+    J = json.dumps   # strings become JavaScript literals, whatever they contain
+    act = a[0] if a else "status"
+    if act == "call":
+        number = a[1] if len(a) > 1 else DEFAULT_CALLER
+        if not modem_has("org.ofono.VoiceCallManager"):
+            sys.exit("no mobile network for calls (sfsim sim in / sfsim network home)")
+        private = number == "private"
+        name = a[2] if len(a) > 2 else ""
+        phonesim("cbCaller.checked = %s; leCaller.text = %s; cbCallerName.checked = %s; leCallerName.text = %s; "
+                 "pbIncomingCall.click();" % (J(not private), J("" if private else number), J(bool(name)), J(name)))
+        print("incoming call from %s%s" % ("a private number" if private else number, " (%s)" % name if name else ""))
+    elif act == "end":
+        n = phonesim("var n = twCallMgt.rowCount; twCallMgt.selectAll(); pbHangup.click(); n")
+        print("the other side hung up" if n not in ("", "0") else "no call")
+    elif act == "sms":
+        if len(a) < 3 or not a[1].strip():
+            sys.exit("usage: sfsim sms NUMBER TEXT")
+        if not modem_has("org.ofono.MessageManager"):
+            sys.exit("no mobile network for SMS (sfsim sim in / sfsim network home)")
+        phonesim("leMessageSender.text = %s; teSMSText.setPlainText(%s); pbSendSMSMessage.click();" % (J(a[1]), J(a[2])))
+        print("SMS from %s" % a[1])
+    elif act == "signal":
+        try:
+            pct = max(0, min(100, int(a[1])))
+        except (IndexError, ValueError):
+            sys.exit("usage: sfsim signal 0-100")
+        phonesim("hsSignalQuality.value = %d;" % round(pct * 31 / 100.0))
+        print("signal %d%%" % pct)
+    elif act == "network":
+        state = a[1] if len(a) > 1 else ""
+        if state not in NETWORK_STATES:
+            sys.exit("usage: sfsim network home|roaming|searching|denied|none [OPERATOR]")
+        js = ""
+        if len(a) > 2 and a[2].strip():   # the operator change itself reports roaming,
+            js += "leOperatorName.text = %s; pbSelectOperator.click(); " % J(a[2])   # so set the state after it
+        js += "cbRegistrationStatus.currentIndex = %d; pbRegistration.click();" % NETWORK_STATES[state]
+        phonesim(js)
+        print("network: %s%s" % (state, " (%s)" % a[2] if len(a) > 2 else ""))
+    elif act == "sim":
+        if len(a) < 2 or a[1] not in ("in", "out"):
+            sys.exit("usage: sfsim sim in|out")
+        phonesim("if (cbSimInserted.checked !== %s) cbSimInserted.click();" % J(a[1] == "in"))
+        print("SIM card %s" % ("in" if a[1] == "in" else "out"))
+    elif act == "ussd":
+        if len(a) < 2 or not a[1]:
+            sys.exit("usage: sfsim ussd TEXT")
+        phonesim("chkAskResponse.checked = false; leUSSDString.text = %s; pbSendUSSD.click();" % J(a[1]))
+        print("network message sent")
+    elif act == "status":
+        r = ofono("/phonesim", "org.ofono.NetworkRegistration.GetProperties")
+        props = dict(re.findall(r'string "(\w+)"\s+variant\s+\w+ "?([^"\n]*)"?', r.stdout))
+        s = ofono("/phonesim", "org.ofono.SimManager.GetProperties").stdout
+        calls = ofono("/phonesim", "org.ofono.VoiceCallManager.GetCalls").stdout
+        print("network: %s, %s, signal %s%%" % (props.get("Status", "off"), props.get("Name", "-"), props.get("Strength", "0")))
+        print("SIM: %s" % ("in" if re.search(r'"Present"\s+variant\s+boolean true', s) else "out"))
+        states = re.findall(r'"State"\s+variant\s+string "(\w+)"', calls)
+        print("calls: %s" % (", ".join(states) if states else "none"))
+    else:
+        sys.exit("usage: sfsim-guest net " + net.__doc__)
+
+
 def main(a):
     if len(a) < 1:
         sys.exit(__doc__)
@@ -339,6 +504,7 @@ def main(a):
     elif c == "apps": apps()
     elif c == "approve": approve(a[1])
     elif c == "icons": icons(a[1:])
+    elif c == "net": net(json.load(sys.stdin) if a[1:] == ["-"] else a[1:])   # "-": a JSON list on stdin
     else: sys.exit(__doc__)
 
 
