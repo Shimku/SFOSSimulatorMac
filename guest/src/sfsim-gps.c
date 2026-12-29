@@ -1,9 +1,9 @@
 // sfsim-gps: a simulated GPS for the Sailfish simulator.
 //
-// A Geoclue 0.12 position provider (session bus) that Sailfish's geoclue-master offers to
-// apps (QtPositioning / PositionSource) like a real GPS fix. The position is read from
-// /run/sailfish-sim/location ("LAT LON [ALT]"), which `sfsim location` writes; without
-// it the phone is in central London.
+// Geoclue 0.12 position provider on the session bus. geoclue-master offers it to
+// apps (QtPositioning / PositionSource). Position comes from
+// /run/sailfish-sim/location ("LAT LON [ALT]"), written by `sfsim location`.
+// Default if that file is missing: 51.5080, -0.1281 (London).
 //
 // SPDX-License-Identifier: Apache-2.0
 #include <gio/gio.h>

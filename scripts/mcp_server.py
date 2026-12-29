@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""MCP server for the Sailfish OS simulator (stdio, JSON-RPC 2.0, standard library only).
+"""MCP server for the Sailfish OS simulator (stdio, JSON-RPC 2.0, stdlib only).
 
-Started by AI tools through `sfsim mcp` (see the .mcp.json that `sfsim new` writes).
-Every tool shells out to the sfsim CLI, so the CLI and the AI see exactly the same behaviour.
+Started by `sfsim mcp` (see the .mcp.json that `sfsim new` writes).
+Each tool calls the sfsim CLI, so the CLI and the tools do the same thing.
 """
 import base64
 import json
@@ -17,9 +17,9 @@ SFSIM = os.path.join(HERE, "sfsim")
 VERSION = "0.2"
 PROJECT = os.environ.get("SFSIM_PROJECT") or os.getcwd()
 
-INSTRUCTIONS = """Tools for building and testing a Sailfish OS app in the Sailfish simulator (a real Sailfish OS 5.1 phone in a VM on this Mac).
-Workflow: edit files, call sailfish_run (it lints, builds, installs, launches and returns errors, the app log and a screenshot), then tap/swipe/type to exercise the change and check screenshots and sailfish_logs.
-Screen coordinates are pixels of the 720x1280 screenshot. QML here is Qt 5.6 with ES5 JavaScript only (no let/const, arrow functions, template strings, ?. or ??). Read AGENTS.md in the project for the full rules, and look up Silica components with sailfish_docs before guessing property names."""
+INSTRUCTIONS = """Build and test a Sailfish OS app in the Sailfish simulator (Sailfish OS 5.1 in a VM on this Mac).
+After edits, call sailfish_run (lint, build, install, launch; returns errors, the app log and a screenshot). Then tap/swipe/type through the change and check screenshots and sailfish_logs.
+Screen coordinates are pixels of the 720x1280 screenshot. QML is Qt 5.6 with ES5 JavaScript only (no let/const, arrow functions, template strings, ?. or ??). Rules are in AGENTS.md. Look up Silica components with sailfish_docs before guessing property names."""
 
 
 def sfsim(*args, timeout=300):
@@ -72,11 +72,11 @@ def after_action(a, msg, delay=0.8):
 
 
 SHOT = {"screenshot": {"type": "boolean", "description": "return a screenshot afterwards (default true)"}}
-PROJ = {"project_dir": {"type": "string", "description": "project folder (default: the folder the AI tool was started in)"}}
+PROJ = {"project_dir": {"type": "string", "description": "project folder (default: the folder this server was started in)"}}
 
 TOOLS = [
     {"name": "sailfish_run",
-     "description": "Lint the QML, build the app, install it in the simulator and launch it (starts the simulator if needed). Returns build/lint errors, the app's log right after launch (QML errors show up here) and a screenshot. Call this after every change.",
+     "description": "Lint the QML, build the app, install it in the simulator and launch it (starts the simulator if needed). Returns build/lint errors, the app log after launch (QML errors show up here) and a screenshot. Call after every change.",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_screenshot", "description": "Screenshot of the simulator screen, in the phone's pixels (720x1600 on the default Jolla C2 screen).",
      "inputSchema": {"type": "object", "properties": {}}},
@@ -89,7 +89,7 @@ TOOLS = [
                      "properties": {"x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"},
                                     "y2": {"type": "number"}, "duration_ms": {"type": "integer", "default": 300}, **SHOT}}},
     {"name": "sailfish_ui",
-     "description": "List what the app shows right now: every visible text, button, menu item and text field with the pixel position of its centre. Faster and more exact than reading a screenshot; use it to find what to tap. Works for apps made with `sfsim new`.",
+     "description": "List what the app shows: every visible text, button, menu item and text field with the pixel position of its centre. Use it to find what to tap. Works for apps made with `sfsim new`.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_tap_text",
      "description": "Tap the visible item whose text or label matches (exact match first, then substring), e.g. a button, menu item or list entry. Open pull-down menus first with sailfish_gesture pulley.",
@@ -100,7 +100,7 @@ TOOLS = [
      "description": "Put text on the phone's clipboard and paste it into the focused text field (tap the field first). Any characters, several lines.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_location",
-     "description": "Set the simulated GPS position that apps see through PositionSource (QtPositioning). Give a place or latitude/longitude. With walk_kmh the phone moves there from where it is at that speed, one fix per second, in the background (for navigation and fitness apps). The app needs Permissions=Location in its .desktop file.",
+     "description": "Set the simulated GPS position that apps see through PositionSource (QtPositioning). Place name or latitude/longitude. With walk_kmh the phone moves there at that speed, one fix per second (navigation and fitness apps). Needs Permissions=Location in the app's .desktop file.",
      "inputSchema": {"type": "object", "properties": {
          "place": {"type": "string", "enum": ["london", "helsinki", "tampere", "berlin", "paris", "new-york", "san-francisco", "tokyo"]},
          "latitude": {"type": "number"}, "longitude": {"type": "number"}, "altitude": {"type": "number"},
@@ -124,7 +124,7 @@ TOOLS = [
     {"name": "sailfish_lint", "description": "Check the project's QML for syntax Qt 5.6 does not support (ES6+ JavaScript etc.) without building.",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_docs",
-     "description": "Search the official Sailfish Silica reference documentation (on the simulator) for components, properties and examples. Use before guessing an API.",
+     "description": "Search the Sailfish Silica reference on the simulator (components, properties, examples). Use before guessing an API.",
      "inputSchema": {"type": "object", "required": ["query"], "properties": {"query": {"type": "string"}}}},
     {"name": "sailfish_doc",
      "description": "Read one reference page in full: give the page name from sailfish_docs, or just the component name in lower case, e.g. 'silicalistview', 'pulldownmenu', 'textfield'.",
@@ -141,7 +141,7 @@ TOOLS = [
     {"name": "sailfish_launch", "description": "Launch an installed app by id (see sailfish_apps), e.g. to compare with a built-in Jolla app.",
      "inputSchema": {"type": "object", "required": ["app"], "properties": {"app": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_phone_run",
-     "description": "Build the app and install + launch it on the user's real Sailfish phone (paired earlier with `sfsim phone setup`).",
+     "description": "Build the app and install and launch it on a real Sailfish phone (paired earlier with `sfsim phone setup`).",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_status", "description": "Is the simulator running? Starts nothing.",
      "inputSchema": {"type": "object", "properties": {}}},

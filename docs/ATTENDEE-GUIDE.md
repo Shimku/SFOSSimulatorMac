@@ -1,23 +1,23 @@
-# Sailfish OS hack day: build an app on your Mac
+# Build a Sailfish OS app on your Mac
 
-You get a Sailfish OS phone simulator on your Mac (like Xcode's iPhone simulator), a project template, and AI tools that can build, run and test your app by themselves. At the end, your app goes onto a real Jolla phone for the demo.
+A Sailfish OS phone in a window, a project template, and MCP tools if you use an agent. The same package can go on a real Jolla phone.
 
-## Before the day (10 minutes, needs internet)
+## Install (about 10 minutes, needs internet)
 
-You need a Mac with an M1, M2, M3 or M4 chip and macOS 14 or newer, [Homebrew](https://brew.sh), and about 12 GB of free disk.
+You need a Mac with an M1 or newer and macOS 14 or later, [Homebrew](https://brew.sh), and about 12 GB of free disk.
 
 ```sh
 git clone https://github.com/Shimku/SFOSSimulatorMac.git ~/SFOSSimulatorMac
 ~/SFOSSimulatorMac/setup.sh
 ```
 
-Setup downloads Sailfish OS from Jolla's servers, asks you to accept Jolla's Sailfish OS terms, and builds the simulator on your Mac. When it says **Done**, check everything works:
+Setup downloads Sailfish OS from Jolla's servers, asks you to accept Jolla's Sailfish OS terms, and builds the simulator on your Mac. When it says **Done**:
 
 ```sh
 sfsim selftest
 ```
 
-You should see `19 passed, 0 failed`. If not, bring the report it prints to the help desk.
+You should see `19 passed, 0 failed`. If not, the report it prints is the thing to look at.
 
 ## Make an app
 
@@ -27,7 +27,7 @@ cd my-app
 sfsim run              # builds it and opens it in the simulator
 ```
 
-The **Sailfish Simulator** window opens with your app on a Jolla C2-sized screen. Click to tap, click and drag to swipe. Your Mac keyboard types into text fields.
+The **Sailfish Simulator** window opens with your app on a Jolla C2-sized screen. Click to tap, click and drag to swipe. The Mac keyboard types into text fields.
 
 | In the simulator | How |
 |---|---|
@@ -42,9 +42,9 @@ The **Sailfish Simulator** window opens with your app on a Jolla C2-sized screen
 | Other phone sizes | Device > Screen: Jolla C2 (default), Jolla C, Jolla Phone 2026 |
 | Run your project again | Cmd+R or the play button |
 
-## Build it with AI
+## Build it with an agent
 
-Open the folder in your AI coding tool and describe what you want:
+Open the folder in your coding tool and describe what you want:
 
 ```sh
 cd my-app
@@ -53,7 +53,7 @@ claude          # Claude Code; Cursor and Codex work too: open the folder
 
 > "Make this a shared shopping list: add items, tick them off, swipe to delete. Store items in Python with sqlite. Check it works in the simulator."
 
-When Claude Code asks whether you trust the folder, say yes: that switches on the simulator tools the project brings along. The project contains `AGENTS.md`, which teaches the AI how Sailfish apps work (Silica components, the old Qt 5.6 JavaScript rules), and a `sailfish` tool connection that lets it build, run, tap through and screenshot the app itself. Let it run the app and look at it: that is how it catches its own mistakes.
+When Claude Code asks whether you trust the folder, say yes: that switches on the simulator tools the project ships with. `AGENTS.md` covers Silica and Qt 5.6 JavaScript. The `sailfish` MCP connection lets the agent build, run, tap through and screenshot the app. Let it run the app and look at it, or it will miss its own mistakes.
 
 Doing it by hand instead? Edit `qml/pages/MainPage.qml` and `python/app.py`, and use `sfsim watch` to reload the app every time you save.
 
@@ -76,15 +76,15 @@ Doing it by hand instead? Edit `qml/pages/MainPage.qml` and `python/app.py`, and
 | `sfsim stop` / `sfsim start` | stop / start the simulator |
 | `sfsim reset` | wipe the simulator back to new |
 
-## Demo on a real phone
+## Run it on a real phone
 
-When your app is ready, find a helper with a phone. They run, in your project folder:
+If someone has a phone paired already, in your project folder:
 
 ```sh
 sfsim phone run
 ```
 
-That builds your app, installs it on the phone over Wi-Fi and opens it. (Helpers pair a phone once with `sfsim phone setup <phone-ip>`.) Apps made with the default template run on every Jolla phone; apps made with `--cpp` need a 64-bit phone (Jolla C2 or newer).
+That builds your app, installs it on the phone over Wi-Fi and opens it. Pair a phone once with `sfsim phone setup <phone-ip>`. Apps made with the default template run on every Jolla phone; apps made with `--cpp` need a 64-bit phone (Jolla C2 or newer).
 
 ## Publish it in Jolla's Harbour store (optional)
 
@@ -100,7 +100,7 @@ When it says **Ready for the Harbour store**, log in at [harbour.jolla.com](http
 
 - The simulator is real Sailfish OS 5.1, so what works there works on the phone.
 - Graphics are software-rendered: fine for apps, slow for 3D or video.
-- Sound plays on your Mac's speakers. GPS is simulated (Device > Location); apps need `Location` or `Audio` in the `Permissions=` line of their `.desktop` file, and AI tools know this from `AGENTS.md`.
+- Sound plays on your Mac's speakers. GPS is simulated (Device > Location); apps need `Location` or `Audio` in the `Permissions=` line of their `.desktop` file, and agents know this from `AGENTS.md`.
 - No camera, cellular, Bluetooth or NFC in the simulator; use the phone for those.
 - `~/SailfishShare` on your Mac is `/home/defaultuser/Shared` in the simulator.
 - Sailfish OS is a trademark of Jolla. This simulator is an unofficial community tool.

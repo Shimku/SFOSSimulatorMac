@@ -1,11 +1,10 @@
-"""Backend for @NAME@. QML calls these functions through PyOtherSide:
+"""Backend for @NAME@. QML calls these through PyOtherSide:
 
     app.py.call("app.greet", ["Ada", 1], function (result) { ... })
 
-This is ordinary Python 3.11 with the full standard library (json, sqlite3,
-urllib.request for HTTP, datetime, ...). Return plain values: str, int, float,
-bool, list, dict. For long work, use a thread and pyotherside.send() to push
-updates to QML (they arrive in Python.onReceived).
+Python 3.11, stdlib (json, sqlite3, urllib.request, datetime, ...). Return str,
+int, float, bool, list or dict. For long work, use a thread and
+pyotherside.send(); QML gets those in Python.onReceived.
 """
 import datetime
 import os

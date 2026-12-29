@@ -14,7 +14,7 @@
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
 #   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
 #
-# Driving the phone (also what AI tools use)
+# Driving the phone (CLI and MCP)
 #   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
 #   sfsim tap X Y | swipe X1 Y1 X2 Y2 [ms] | type "text" | key NAME...
 #   sfsim ui | tap-text "label"     what is on screen (texts, buttons, fields + positions) | tap by label
@@ -37,7 +37,7 @@
 #   sfsim phone logs | phone shot   follow its log | screenshot it
 #
 # Other
-#   sfsim mcp                       MCP server for AI tools (Claude Code, Cursor, Codex)
+#   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
 #   sfsim selftest                  boot a throwaway copy, check everything, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
@@ -186,8 +186,7 @@ Created $dest ($( [ $kind = cpp ] && echo "C++ and QML" || echo "QML and Python"
 Next:
   cd $slug
   sfsim run          # build it and open it in the simulator
-  claude             # or open the folder in Cursor / Codex: AGENTS.md and the
-                     # sailfish MCP tools teach the AI to build and test the app
+  claude             # or open the folder in Cursor / Codex (AGENTS.md + MCP)
 EOF
 }
 

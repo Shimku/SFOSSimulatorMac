@@ -43,7 +43,7 @@ Things a phone's hardware adaptation normally provides, replaced for QEMU:
 - mce never blanks or suspends (`/etc/mce/60-sailfish-sim.conf`); the kernel has no `CONFIG_SUSPEND`, because a suspended guest has no wake source.
 - Rotation: a uinput accelerometer, `sensord.conf.d` entries, and `/etc/xdg/QtProject/Sensors.conf`, without which Qt registers no sensorfw backends.
 - `ssu re 5.1.0.11`: the image ships with release `latest`, which does not exist on Jolla's server, so nothing could be installed in the guest.
-- Docs are kept (`rpm.install.excludedocs = no`) so AI tools can search the Silica reference.
+- Docs are kept (`rpm.install.excludedocs = no`) so agents can search the Silica reference.
 - Sound: QEMU's virtio-sound device plays through Core Audio. QtMultimedia's resource-policy plugin is removed, because it asks ohmd for permission to play and ohmd needs a phone's policy package; without it nothing ever plays.
 - GPS: Sailfish apps get positions from geoclue-master (Geoclue 0.12) through QtPositioning. `sfsim-gps` is a Geoclue provider that reads `/run/sailfish-sim/location` every second and computes speed and heading; location services are switched on with the agreement accepted.
 - Screen profiles: `sfsim device` picks a resolution, Silica pixel ratio and icon set; `sfsim-device.service` applies them from the kernel command line before the session starts.

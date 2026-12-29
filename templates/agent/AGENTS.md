@@ -1,8 +1,8 @@
 # @NAME@: a Sailfish OS app
 
-This is a Sailfish OS app. It runs in the Sailfish simulator on this Mac and on real Sailfish phones. Sailfish OS is a Linux phone OS whose UI toolkit is **Silica** on **Qt 5.6 / QML**. Most of what you know about Qt 6, QtQuick Controls or web JavaScript does not apply. Read the rules below before writing code.
+This is a Sailfish OS app. It runs in the Sailfish simulator on this Mac and on real Sailfish phones. The UI toolkit is **Silica** on **Qt 5.6 / QML**. Qt 6, QtQuick Controls and modern JavaScript do not apply. Read the rules below before writing code.
 
-## The loop: change, run, look
+## After each change
 
 After every change:
 
@@ -51,7 +51,7 @@ rpm/@ID@.spec          packaging; add Requires: lines for extra system packages
 icons/                 launcher icon in 86, 108, 128 and 172 px
 ```
 
-## Hard rules (these break the app if ignored)
+## Rules that break the app
 
 ### JavaScript in QML is ES5 only
 
@@ -218,7 +218,7 @@ def fetch_json(url):
 
 ## Sandbox and the Harbour store
 
-The app is built to be accepted by Jolla's Harbour store: its package name starts with `harbour-` and it runs in Sailfish's app sandbox (sailjail), exactly as store apps do on a phone.
+The package name starts with `harbour-` and the app runs in Sailfish's sandbox (sailjail), which is what Harbour expects.
 
 - **Files:** the app may only write inside `DATA_DIR` (`~/.local/share/@ORG@/@ID@`, defined in `python/app.py`) and read its own files. Writing anywhere else fails with `PermissionError`.
 - **Permissions:** declared in `@ID@.desktop` under `[X-Sailjail]` as `Permissions=Internet` (semicolon-separated). Add what the app needs, for example `Internet;Location;Audio;Notifications;Pictures` (the full list is in /etc/sailjail/permissions on the device). Without the right permission the feature silently fails. The simulator grants them automatically on `sailfish_run`; on a phone the user is asked once.

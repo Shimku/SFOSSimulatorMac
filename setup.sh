@@ -1,21 +1,21 @@
 #!/bin/bash
-# One-step install of the Sailfish OS simulator on an Apple Silicon Mac.
+# Install the Sailfish OS simulator on an Apple Silicon Mac.
 #
 #   ./setup.sh [--keep-builder] [--accept-terms]
 #
-# Sailfish OS is Jolla's software: setup shows Jolla's Sailfish OS Terms of Use from the
-# download and asks you to accept them before building (--accept-terms: you already have).
+# Shows Jolla's Sailfish OS Terms of Use from the download and asks you to accept
+# them before building (--accept-terms: you already have).
 #
-# What it does (about 15 minutes, ~2 GB download, needs ~12 GB free while building):
-#  1. installs QEMU and 7-Zip with Homebrew
-#  2. downloads a Debian arm64 cloud image (the builder) and Jolla's Sailfish SDK aarch64 target
-#  3. boots the builder headless and, inside it, assembles Sailfish OS from Jolla's public
-#     repositories, builds a Linux kernel for QEMU and packs the disk image
-#  4. deletes the builder again (unless --keep-builder)
-#  5. builds the Sailfish Simulator app into ~/Applications
+# About 15 minutes, ~2 GB download, ~12 GB free while building:
+#  1. QEMU and 7-Zip via Homebrew
+#  2. Debian arm64 cloud image (the builder) and Jolla's Sailfish SDK aarch64 target
+#  3. In the builder: assemble Sailfish OS from Jolla's public repos, build a Linux
+#     kernel for QEMU, pack the disk image
+#  4. Delete the builder (unless --keep-builder)
+#  5. Build Sailfish Simulator.app into ~/Applications
 #
-# Nothing from Jolla is bundled with this project: every Sailfish package is downloaded
-# from releases.jolla.com / releases.sailfishos.org onto your own Mac.
+# No Jolla software is bundled here. Packages come from releases.jolla.com and
+# releases.sailfishos.org onto this Mac.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$HERE/work"
@@ -153,5 +153,5 @@ cat <<EOF
 Next:
   sfsim selftest          check that everything works (about 1 minute)
   sfsim new "My App"      start a project, then: cd my-app && sfsim run
-  Sailfish Simulator      is in ~/Applications (Spotlight finds it): opens the phone
+  Sailfish Simulator      ~/Applications (opens the phone)
 EOF

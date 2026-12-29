@@ -765,7 +765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item("Zoom Out", #selector(zoomOut(_:)), "-"),
         ])
         menu("Help", [
-            item("Attendee Guide", #selector(openGuide(_:))),
+            item("User Guide", #selector(openGuide(_:))),
             item("sfsim Commands", #selector(openTerminalHelp(_:))),
         ])
         NSApp.mainMenu = main

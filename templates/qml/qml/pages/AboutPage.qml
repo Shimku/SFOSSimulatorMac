@@ -19,7 +19,7 @@ Page {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
-                text: "@NAME@ was made at a Sailfish OS hack day."
+                text: "@NAME@ is a Sailfish OS app."
             }
         }
     }
