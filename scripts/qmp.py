@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Drive the Sailfish VM through QMP: screenshots and absolute touch input.
-  qmp.py SOCK tap X Y            (pixel coords on the 720x1280 screen)
+  qmp.py SOCK tap X Y            (pixel coords on the current screen)
   qmp.py SOCK swipe X1 Y1 X2 Y2 [ms]
   qmp.py SOCK key KEY [KEY...]   (QEMU qcode names, e.g. ret, esc, a, ctrl+a)
   qmp.py SOCK type TEXT          (types TEXT on a US keyboard layout)
@@ -9,7 +9,7 @@
 """
 import json, socket, sys, time, os
 
-W, H = 720, 1280   # replaced by the running screen profile (sfsim writes it next to the socket)
+W, H = 720, 1600   # replaced by the running screen profile (sfsim writes it next to the socket)
 
 class QMP:
     def __init__(self, path):

@@ -19,7 +19,7 @@ ldconfig
 # ssu ships with release=latest, which does not exist on Jolla's server: pin the real one
 # so zypper/pkcon in the simulator can install dependencies from Jolla's repos.
 ssu re "$1" >/dev/null
-# Device images skip documentation; the simulator keeps it so AI tools can search Silica's docs.
+# Device images skip documentation; the simulator keeps it so `sfsim docs` can search Silica.
 sed -i 's/^rpm.install.excludedocs = yes/rpm.install.excludedocs = no/' /etc/zypp/zypp.conf
 if [ ! -f /usr/share/doc/sailfishsilica-qt5/sailfishsilica.qch ]; then
   zypper -n ref >/dev/null 2>&1 || true

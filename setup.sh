@@ -1,21 +1,16 @@
 #!/bin/bash
-# One-step install of the Sailfish OS simulator on an Apple Silicon Mac.
+# ./setup.sh [--keep-builder] [--accept-terms]
 #
-#   ./setup.sh [--keep-builder] [--accept-terms]
+# About 12 min, ~2 GB download, ~12 GB free.
+# Homebrew: QEMU, 7-Zip.
+# Debian arm64 builder VM + Jolla's Sailfish SDK aarch64 target.
+# Inside the builder: Sailfish from Jolla's repos, kernel, disk image.
+# Deletes the builder unless --keep-builder.
+# Window app: ~/Applications/Sailfish Simulator.app
 #
-# Sailfish OS is Jolla's software: setup shows Jolla's Sailfish OS Terms of Use from the
-# download and asks you to accept them before building (--accept-terms: you already have).
-#
-# What it does (about 15 minutes, ~2 GB download, needs ~12 GB free while building):
-#  1. installs QEMU and 7-Zip with Homebrew
-#  2. downloads a Debian arm64 cloud image (the builder) and Jolla's Sailfish SDK aarch64 target
-#  3. boots the builder headless and, inside it, assembles Sailfish OS from Jolla's public
-#     repositories, builds a Linux kernel for QEMU and packs the disk image
-#  4. deletes the builder again (unless --keep-builder)
-#  5. builds the Sailfish Simulator app into ~/Applications
-#
-# Nothing from Jolla is bundled with this project: every Sailfish package is downloaded
-# from releases.jolla.com / releases.sailfishos.org onto your own Mac.
+# Shows Jolla's Sailfish OS Terms of Use from the download. Type accept.
+# --accept-terms if you already did.
+# Packages from releases.jolla.com / releases.sailfishos.org.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 W="$HERE/work"
@@ -151,7 +146,7 @@ if [ -z "${SFSIM_NO_LINK:-}" ] && ln -sf "$HERE/sfsim" "$(brew --prefix)/bin/sfs
 cat <<EOF
 
 Next:
-  sfsim selftest          check that everything works (about 1 minute)
-  sfsim new "My App"      start a project, then: cd my-app && sfsim run
-  Sailfish Simulator      is in ~/Applications (Spotlight finds it): opens the phone
+  sfsim selftest          about 1 minute
+  sfsim new "My App"      then: cd my-app && sfsim run
+  Sailfish Simulator      ~/Applications
 EOF

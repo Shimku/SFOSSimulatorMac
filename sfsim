@@ -14,7 +14,7 @@
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
 #   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
 #
-# Driving the phone (also what AI tools use)
+# Driving the phone (CLI and MCP)
 #   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
 #   sfsim tap X Y | swipe X1 Y1 X2 Y2 [ms] | type "text" | key NAME...
 #   sfsim ui | tap-text "label"     what is on screen (texts, buttons, fields + positions) | tap by label
@@ -22,7 +22,7 @@
 #   sfsim rotate [left|right|portrait|landscape]   (also Cmd+Left/Right in the window)
 #   sfsim keyboard [on-screen|hidden]   show Sailfish's on-screen keyboard or not (Cmd+K)
 #   sfsim location [PLACE|LAT LON]  where the simulated GPS is (london, helsinki, tokyo, ...)
-#   sfsim location walk PLACE [KMH] move there, 5 km/h unless given (navigation and fitness apps)
+#   sfsim location walk PLACE [KMH] move there, 5 km/h unless given
 #   sfsim paste [TEXT]              TEXT or the Mac clipboard into the focused field (any characters)
 #   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
 #   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
@@ -37,7 +37,7 @@
 #   sfsim phone logs | phone shot   follow its log | screenshot it
 #
 # Other
-#   sfsim mcp                       MCP server for AI tools (Claude Code, Cursor, Codex)
+#   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
 #   sfsim selftest                  boot a throwaway copy, check everything, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
@@ -68,7 +68,7 @@ device_spec() { # NAME -> "W H RATIO ICONS MM_W MM_H LABEL..."
     *) return 1 ;;
   esac
 }
-screen_wh() { cat "$SOCK/screen" 2>/dev/null || echo "720 1280"; }
+screen_wh() { cat "$SOCK/screen" 2>/dev/null || echo "720 1600"; }
 running() { pgrep -f "qemu-system-aarch64 -name Sailfish |scripts/run-vm.sh" >/dev/null 2>&1; }
 COMMON=(-q -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR)
 SSHOPTS=("${COMMON[@]}" -p "$PORT"); SCPOPTS=("${COMMON[@]}" -P "$PORT")
@@ -186,8 +186,7 @@ Created $dest ($( [ $kind = cpp ] && echo "C++ and QML" || echo "QML and Python"
 Next:
   cd $slug
   sfsim run          # build it and open it in the simulator
-  claude             # or open the folder in Cursor / Codex: AGENTS.md and the
-                     # sailfish MCP tools teach the AI to build and test the app
+  claude             # Cursor / Codex: open the folder
 EOF
 }
 
@@ -273,7 +272,7 @@ ui_json() {
 }
 UI_PY='
 import json, os, sys
-w, h = map(int, os.environ.get("SFSIM_SCREEN", "720 1280").split())
+w, h = map(int, os.environ.get("SFSIM_SCREEN", "720 1600").split())
 items, seen = [], set()
 for e in json.load(sys.stdin):
     k = (e["text"], e["x"] // 8, e["y"] // 8)

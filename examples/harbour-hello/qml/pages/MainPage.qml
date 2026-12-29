@@ -14,14 +14,14 @@ Page {
             id: column
             width: parent.width
             spacing: Theme.paddingLarge
-            PageHeader { title: "Hello, London" }
+            PageHeader { title: "Hello" }
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeLarge
-                text: "Built natively on Apple Silicon, running on the Sailfish simulator."
+                text: "Tap the button."
             }
             TextField {
                 id: nameField
