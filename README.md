@@ -1,6 +1,6 @@
 # SFOSSimulatorMac
 
-Sailfish OS 5.1 on an M-series Mac.
+A Sailfish OS simulator for Apple Silicon Macs. It runs the real OS (Sailfish OS 5.1) in a window.
 
 <p>
   <img src="docs/screenshots/lockscreen.png" width="150" alt="Lock screen">
@@ -10,23 +10,23 @@ Sailfish OS 5.1 on an M-series Mac.
   <img src="docs/screenshots/jolla-c-app-grid.png" width="150" alt="The Jolla C screen size">
 </p>
 
-Click is a tap. Drag is a swipe. Alt-drag pinches. Type on the Mac keyboard, Cmd+V pastes, Cmd+Left / Cmd+Right rotate, Cmd+S screenshot. Lipstick, Silica, Jolla's apps. QEMU + HVF. About 10 seconds to boot on an M4 Pro.
+Click is a tap, drag is a swipe, and Alt-drag is a pinch. Type on the Mac keyboard. Cmd+V pastes, Cmd+Left / Cmd+Right rotate, Cmd+S saves a screenshot. Lipstick, Silica and Jolla's own apps run on QEMU with Apple's Hypervisor framework.
 
-Jolla's SDK emulator is x86.
+Jolla's SDK emulator is an x86 VirtualBox image and does not run on Apple Silicon.
 
 > Unofficial community project. Not affiliated with, endorsed by or supported by Jolla. See [Jolla's terms](#disclaimer-and-licence).
 
 ## Before you start
 
-- M1 or newer, macOS 14+, [Homebrew](https://brew.sh), about 12 GB free while building.
-- Swift compiler: `xcode-select --install`. The window app needs it.
-- Intel Mac, Windows, Linux: Jolla's Sailfish SDK.
+- M1 or newer, macOS 13 or later, [Homebrew](https://brew.sh), about 12 GB free while building.
+- The window app needs Apple's command line tools (`xcode-select --install`) for the Swift compiler.
+- On Intel Macs, Windows and Linux, use Jolla's official Sailfish SDK.
 
 ## Quick start
 
 ```sh
 git clone https://github.com/Shimku/SFOSSimulatorMac.git && cd SFOSSimulatorMac
-./setup.sh                 # once: 10 to 12 minutes, builds everything on your Mac
+./setup.sh                 # once: about 12 minutes, builds everything on your Mac
 sfsim selftest             # about a minute, should say 19 passed, 0 failed
 sfsim new "My App"
 cd my-app && sfsim run
@@ -34,11 +34,7 @@ cd my-app && sfsim run
 
 `setup.sh` shows Jolla's Sailfish OS Terms of Use. Type `accept`. **Sailfish Simulator** goes in `~/Applications`.
 
-`sfsim device`: Jolla C2 (720 x 1600), Jolla C, Jolla Phone 2026.
-
-Sound on the Mac speakers. `sfsim location helsinki`. `sfsim location walk` at 5 km/h.
-
-`sfsim check` is Jolla's Harbour validator. `sfsim phone setup` then `sfsim phone run`. `sfsim watch` reloads QML on save.
+`sfsim device` switches the screen: Jolla C2 (720 x 1600, the default), Jolla C (720 x 1280), or Jolla Phone 2026. Sound plays through the Mac speakers. `sfsim location helsinki` sets the GPS; `sfsim location walk` moves at 5 km/h. `sfsim check` is Jolla's Harbour validator. `sfsim phone setup` then `sfsim phone run` puts the same app on a real phone. `sfsim watch` reloads QML when you save.
 
 ## How it works
 
@@ -52,32 +48,30 @@ macOS (Apple Silicon)
          ├─ graphics: Mesa llvmpipe on virtio-gpu, no libhybris
          ├─ input: a touchscreen and accelerometer made from QEMU's tablet
          ├─ sound, GPS, clipboard, screen profiles, app launcher, docs search
-         └─ dev: Jolla's native gcc 13, SDK devel packages, sshd, a shared folder
+         └─ dev: Jolla's gcc, SDK devel packages, sshd, a shared folder
 ```
 
-`setup.sh` boots a Debian arm64 VM, unpacks the SDK target, installs Sailfish OS from Jolla's public repositories, builds the kernel, packs the disk image, deletes the VM. [docs/INTERNALS.md](docs/INTERNALS.md)
+`setup.sh` boots a Debian arm64 VM, unpacks the SDK target, installs Sailfish OS from Jolla's public repositories, builds the kernel, packs the disk image, then deletes the VM. [docs/INTERNALS.md](docs/INTERNALS.md)
 
-M4 Pro, macOS 26.6.1. Setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s warm, 20 s on the first boot of a self-test. Build, install and launch an app: 5 to 7 s. Mesa llvmpipe. 3D and video are slow.
+Timed on an M4 Pro (macOS 26.6.1): setup about 11.5 minutes, ~2 GB download. Boot 8 to 11 s warm, 20 s on the first boot of a self-test. Build, install and launch an app takes 5 to 7 s. Graphics are Mesa llvmpipe, which is slow for 3D and video.
 
 ## MCP
 
-`sfsim new` writes `AGENTS.md` and an MCP config. `sfsim mcp` is 23 tools.
-
-Fourth screenshot is a tip splitter from the template.
+`sfsim new` writes an `AGENTS.md` and an MCP config. `sfsim mcp` exposes 23 tools. The same actions are also `sfsim` commands.
 
 ## Limits
 
-- One Mac tested (M4 Pro).
-- `sfsim phone` only against the simulator so far.
-- Software rendering. No camera, cellular, Bluetooth, NFC.
-- Jolla Phone 2026: 1080 x 2400 layout drawn at 960 x 2134. QEMU's VNC display stops at 2160 rows.
-- Copy to the Mac: an app from `sfsim new` has to be in front. Paste from the Mac works everywhere.
+- Tested on one Mac (M4 Pro).
+- `sfsim phone` has only been tried against the simulator so far.
+- Graphics are software-rendered. No camera, cellular, Bluetooth or NFC.
+- The Jolla Phone 2026 screen is approximate: its 1080 x 2400 layout is drawn at 960 x 2134, because QEMU's VNC display stops at 2160 rows.
+- Copying to the Mac works while an app from `sfsim new` is in front. Pasting from the Mac works everywhere.
 - No Android apps, Exchange, predictive text or Maps.
 
 ## Docs
 
-- [docs/ATTENDEE-GUIDE.md](docs/ATTENDEE-GUIDE.md)
-- [docs/ORGANISER.md](docs/ORGANISER.md)
+- [docs/GUIDE.md](docs/GUIDE.md)
+- [docs/PHONE.md](docs/PHONE.md)
 - [docs/INTERNALS.md](docs/INTERNALS.md)
 
 ## Disclaimer and licence

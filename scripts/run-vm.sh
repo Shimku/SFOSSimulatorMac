@@ -9,7 +9,7 @@ VM="$HERE/work/vm"
 SOCK="/tmp/sfsim-$(id -u)"; mkdir -p "$SOCK"   # macOS caps socket paths at 104 bytes
 DISK="$VM/sailfish.qcow2"; DISPLAY_OPT="cocoa"; SSH_PORT=2223
 SHARE="${SAILFISH_SIM_SHARE:-$HOME/SailfishShare}"
-SCREEN=720x1280; KARGS=""
+SCREEN=720x1600; KARGS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --headless) DISPLAY_OPT=none ;;

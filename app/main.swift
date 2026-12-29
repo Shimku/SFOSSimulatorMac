@@ -697,7 +697,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         win.disconnect()
         Job(["stop"]).run { _ in Job(["reset"]).run { _ in self.boot() } }
     }
-    @objc func openGuide(_ s: Any?) { NSWorkspace.shared.open(URL(fileURLWithPath: sfsimHome + "/docs/ATTENDEE-GUIDE.md")) }
+    @objc func openGuide(_ s: Any?) { NSWorkspace.shared.open(URL(fileURLWithPath: sfsimHome + "/docs/GUIDE.md")) }
     @objc func openTerminalHelp(_ s: Any?) {
         let c = showConsole("sfsim help")
         let j = Job(["help"]); j.onOutput = { c.append($0) }; j.run()
@@ -765,7 +765,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             item("Zoom Out", #selector(zoomOut(_:)), "-"),
         ])
         menu("Help", [
-            item("User Guide", #selector(openGuide(_:))),
+            item("Guide", #selector(openGuide(_:))),
             item("sfsim Commands", #selector(openTerminalHelp(_:))),
         ])
         NSApp.mainMenu = main

@@ -98,7 +98,7 @@ Keep JavaScript in QML small. **Put real logic in `python/app.py`** (modern Pyth
 
 - Screen: 720x1600, Jolla C2. `sfsim device` for Jolla C or Jolla Phone 2026. Size with `Theme.*`, not pixel numbers.
 - GPS: apps get a position from `PositionSource`; set it with `sailfish_location` (central London by default).
-- Sound: plays on the Mac's speakers.
+- Sound plays through the Mac speakers.
 - Not simulated: camera, Bluetooth, NFC, calls and SMS. Test those on a phone.
 
 ## Patterns

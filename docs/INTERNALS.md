@@ -14,7 +14,7 @@ macOS (Apple Silicon)
          ├─ clipboard: a session service that sfsim paste puts Mac text through
          ├─ screen: sfsim-device sets resolution, pixel ratio and artwork from the kernel command line
          ├─ sfsim-guest: launch apps, per-app logs, qmllint, docs/icon search
-         └─ dev: gcc 13, SDK devel packages, Silica docs, sshd, 9p shared folder
+         └─ dev: gcc, SDK devel packages, Silica docs, sshd, 9p shared folder
 ```
 
 `setup.sh` boots a Debian arm64 VM, unpacks the SDK target, installs packages into a new root, builds the kernel, packs the image, deletes the VM.

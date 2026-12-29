@@ -68,7 +68,7 @@ device_spec() { # NAME -> "W H RATIO ICONS MM_W MM_H LABEL..."
     *) return 1 ;;
   esac
 }
-screen_wh() { cat "$SOCK/screen" 2>/dev/null || echo "720 1280"; }
+screen_wh() { cat "$SOCK/screen" 2>/dev/null || echo "720 1600"; }
 running() { pgrep -f "qemu-system-aarch64 -name Sailfish |scripts/run-vm.sh" >/dev/null 2>&1; }
 COMMON=(-q -i "$KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR)
 SSHOPTS=("${COMMON[@]}" -p "$PORT"); SCPOPTS=("${COMMON[@]}" -P "$PORT")
@@ -272,7 +272,7 @@ ui_json() {
 }
 UI_PY='
 import json, os, sys
-w, h = map(int, os.environ.get("SFSIM_SCREEN", "720 1280").split())
+w, h = map(int, os.environ.get("SFSIM_SCREEN", "720 1600").split())
 items, seen = [], set()
 for e in json.load(sys.stdin):
     k = (e["text"], e["x"] // 8, e["y"] // 8)

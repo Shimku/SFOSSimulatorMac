@@ -17,8 +17,8 @@ VERSION = "0.2"
 PROJECT = os.environ.get("SFSIM_PROJECT") or os.getcwd()
 
 INSTRUCTIONS = """Sailfish OS 5.1 in a VM on this Mac.
-After edits: sailfish_run (lint, build, install, launch; errors, app log, screenshot). Then tap/swipe/type. Check screenshots and sailfish_logs.
-Coordinates are pixels of the 720x1280 screenshot. QML is Qt 5.6 / ES5. let/const, arrows, template strings, ?. and ?? are syntax errors. AGENTS.md. sailfish_docs for Silica."""
+After edits, call sailfish_run (lint, build, install, launch; it returns errors, the app log, and a screenshot). Then tap, swipe or type. Check screenshots and sailfish_logs.
+Coordinates are pixels of the current screen (720x1600 on the default Jolla C2). QML is Qt 5.6 / ES5: let/const, arrows, template strings, ?. and ?? are syntax errors. See AGENTS.md. Use sailfish_docs for Silica."""
 
 
 def sfsim(*args, timeout=300):
@@ -38,7 +38,7 @@ def screenshot_content():
         rc, out = sfsim("shot", png, timeout=30)
         if rc != 0:
             return [{"type": "text", "text": "screenshot failed: " + out}]
-        # JPEG keeps the image small for the model; coordinates stay 720x1280
+        # JPEG keeps the image small for the model; coordinates stay the phone's pixels
         subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "80", png, "--out", jpg],
                        capture_output=True)
         path, mime = (jpg, "image/jpeg") if os.path.exists(jpg) else (png, "image/png")

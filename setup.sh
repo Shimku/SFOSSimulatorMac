@@ -1,7 +1,7 @@
 #!/bin/bash
 # ./setup.sh [--keep-builder] [--accept-terms]
 #
-# ~15 min, ~2 GB download, ~12 GB free.
+# About 12 min, ~2 GB download, ~12 GB free.
 # Homebrew: QEMU, 7-Zip.
 # Debian arm64 builder VM + Jolla's Sailfish SDK aarch64 target.
 # Inside the builder: Sailfish from Jolla's repos, kernel, disk image.
