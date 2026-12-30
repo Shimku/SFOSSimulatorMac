@@ -226,7 +226,7 @@ def fetch_json(url):
 Package name starts with `harbour-`. Sandbox is sailjail.
 
 - **Files:** the app may only write inside `DATA_DIR` (`~/.local/share/@ORG@/@ID@`, defined in `python/app.py`) and read its own files. Writing anywhere else fails with `PermissionError`.
-- **Permissions:** declared in `@ID@.desktop` under `[X-Sailjail]` as `Permissions=Internet` (semicolon-separated). Add what the app needs, for example `Internet;Location;Audio;Notifications;Pictures` (the full list is in /etc/sailjail/permissions on the device). Without the right permission the feature silently fails. The simulator grants them automatically on `sailfish_run`; on a phone the user is asked once.
+- **Permissions:** declared in `@ID@.desktop` under `[X-Sailjail]` as `Permissions=Internet` (semicolon-separated). Add what the app needs, for example `Internet;Location;Audio;Pictures`. Harbour accepts only the ones in /usr/share/sdk-harbour-rpmvalidator/allowed_permissions.conf on the device. Notifications need no permission. Without the right permission the feature silently fails. The simulator grants them automatically on `sailfish_run`; on a phone the user is asked once.
 - **Do not** change `OrganizationName` or `ApplicationName` without changing `DATA_DIR` to match, and never add `Sandboxing=Disabled` (Harbour rejects it).
 - Before calling the app finished, run `sailfish_check` (`sfsim check`): it runs Jolla's own validator (names, desktop file, permissions, allowed libraries and QML imports) and must say "Ready for the Harbour store".
 

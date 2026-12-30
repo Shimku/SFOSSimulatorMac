@@ -472,8 +472,7 @@ case "$cmd" in
     ;;
   check)
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
-    rpm=$(as_user "ls -t ~/build/$id/RPMS/*.rpm 2>/dev/null | grep -v -- '-debug' | head -1")
-    [ -n "$rpm" ] || { rpm=$(build_project "$dir") || exit 1; }
+    rpm=$(build_project "$dir") || exit 1   # always the current code, not an older package
     echo "==> Jolla's Harbour validator on $(basename "$rpm")"
     as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm 2>&1" | sed 's/\x1b\[[0-9;]*m//g' |
       grep -E "^(ERROR|WARNING|INFO.*FAQ)|^[A-Z][A-Za-z ]+$|PASSED|FAILED|Validation" | grep -vE "^=+$" | sed 's/^/  /'

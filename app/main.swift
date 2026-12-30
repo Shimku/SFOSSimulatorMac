@@ -453,6 +453,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     var console: Console?
     var recorder: ScreenRecorder?
     var startedHere = false
+    var stopped = false   // the phone is off and the window says so
     var lastProject: URL? {
         get { UserDefaults.standard.url(forKey: "lastProject") }
         set { UserDefaults.standard.set(newValue, forKey: "lastProject") }
@@ -472,6 +473,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func boot() {
+        stopped = false
         win.showOverlay("Connecting…")
         win.connect(retry: false) { [weak self] ok in
             guard let self else { return }
@@ -493,8 +495,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func simulatorStopped() {
+        stopped = true
         stopRecording()
         win.showOverlay("The simulator stopped.\nDevice > Start to boot it again.", busy: false)
+    }
+
+    // `sfsim start` and a click on the Dock icon reopen the app: boot the phone if it is off
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if stopped { boot() }
+        return true
     }
 
     func syncOrientation() {
