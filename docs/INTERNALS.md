@@ -40,6 +40,7 @@ macOS (Apple Silicon)
 - Rotation: uinput accelerometer, `sensord.conf.d`, `/etc/xdg/QtProject/Sensors.conf`. Qt registers no sensorfw backends if those are missing.
 - `ssu re 5.1.0.11`. The image ships with release `latest`, which is not on Jolla's server.
 - Docs kept: `rpm.install.excludedocs = no`.
+- The journal keeps 32 MB in RAM, not a phone's 1 MB, which a busy app filled in minutes (`sfsim logs` then lost its start). `sfsim start` writes `/etc/systemd/journald.conf.d/50-sailfish-sim.conf` if it is missing and restarts journald, which keeps its log streams over the restart (systemd 238's file descriptor store).
 - Sound: QEMU's Intel HD Audio (`intel-hda` + `hda-output`, no microphone) through Core Audio. Not virtio-sound: QEMU cannot save a VM that has it, which quick boot needs. QtMultimedia's resource-policy plugin is removed. It asks ohmd, and ohmd wants a phone policy package. Audio/MediaPlayer/SoundEffect then play.
 - GPS: geoclue-master (Geoclue 0.12) via QtPositioning. `sfsim-gps` reads `/run/sailfish-sim/location` every second, computes speed and heading. Location services on, agreement accepted.
 - `sfsim device` picks resolution, Silica pixel ratio, icon set. `sfsim-device.service` applies them from the kernel command line before the session.

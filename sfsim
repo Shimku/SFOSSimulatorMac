@@ -145,7 +145,9 @@ start_vm() { # DISK [run-vm.sh options...]
   # resumed phone's clock stopped when it was saved). Meanwhile, in one ssh round trip: give a
   # resumed phone its shared folder back (reset-failed: by the phone's own clock the last mount was
   # seconds ago, which trips systemd's start rate limit), start on the home screen rather than the
-  # lock screen, and read the timezone to follow the Mac's.
+  # lock screen, keep more of the log than a phone's 1 MB (a few minutes of a busy app here, so
+  # sfsim logs lost an app's start; journald keeps its streams over the restart), and read the
+  # timezone to follow the Mac's.
   python3 "$HERE/scripts/timesync.py" ssh "${SSHOPTS[@]}" root@127.0.0.1 >/dev/null 2>&1 &
   local sync=$!
   # and keeps it there, also after the Mac has slept (scripts/clockkeeper.sh)
@@ -156,6 +158,8 @@ start_vm() { # DISK [run-vm.sh options...]
     echo $! > "$SOCK/clockkeeper.pid"; disown $! 2>/dev/null || true   # no "Terminated" line when this shell stops it
   fi
   local fix=""; [ $resumed = 1 ] && fix="systemctl reset-failed home-defaultuser-Shared.mount; systemctl start home-defaultuser-Shared.mount;"
+  local jconf=/etc/systemd/journald.conf.d/50-sailfish-sim.conf
+  fix="$fix [ -f $jconf ] || { mkdir -p ${jconf%/*} && printf '[Journal]\nRuntimeMaxUse=32M\n' > $jconf && systemctl restart systemd-journald; };"
   local tz gtz; tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')
   gtz=$(as_root "$fix mcetool --set-tklock-mode=unlocked >/dev/null 2>&1; readlink -f /etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||')
   wait $sync || true
