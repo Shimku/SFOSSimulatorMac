@@ -299,8 +299,11 @@ new_project() { # NAME [--cpp]
   local name="${1:-}" kind=qml
   [ -n "$name" ] || die "usage: sfsim new NAME [--cpp]"
   [ "${2:-}" = "--cpp" ] && kind=cpp
-  local slug; slug=$(echo "$name" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g;s/^-+//;s/-+$//;s/^harbour-//')
-  [ -n "$slug" ] || die "pick a name with letters or digits"
+  # the id: accents taken off (Café: cafe), anything else not a letter or digit a hyphen
+  local slug; slug=$(python3 -c 'import re, sys, unicodedata
+s = unicodedata.normalize("NFKD", sys.argv[1]).encode("ascii", "ignore").decode().lower()
+print(re.sub(r"^harbour-", "", re.sub(r"[^a-z0-9]+", "-", s).strip("-")))' "$name")
+  [ -n "$slug" ] || die "pick a name with Latin letters or digits in it: it also becomes the app's id (harbour-NAME)"
   local id="harbour-$slug"   # Jolla's Harbour store requires the harbour- prefix
   local org="${SFSIM_ORG:-org.example}"
   local dest="$PWD/$slug" sname; sname=$(printf '%s' "$name" | sed 's/[&|\\]/\\&/g')
@@ -472,7 +475,9 @@ case "$cmd" in
     if running; then
       echo "running. ssh: sfsim ssh  (or ssh -p $PORT -i $KEY defaultuser@127.0.0.1)"
       as_root 'uptime' 2>/dev/null || echo "(booting)"
-    else echo "stopped"; fi
+    elif qb_saved "$DISK"; then echo "stopped and saved: sfsim start resumes it in about 3 s"
+    elif [ -f "$BASE" ]; then echo "stopped: sfsim start boots it (about 10 s)"
+    else echo "not set up yet: run $HERE/setup.sh"; fi
     ;;
   reset)
     running && die "stop the simulator first (sfsim stop)"
@@ -541,7 +546,10 @@ case "$cmd" in
     need_running; [ $# -gt 0 ] || die "usage: sfsim deploy FILE.rpm..."
     as_root 'rm -rf /tmp/sfsim-deploy && mkdir /tmp/sfsim-deploy'
     for f in "$@"; do [ -f "$f" ] || die "no such file: $f"; scp "${SCPOPTS[@]}" "$f" root@127.0.0.1:/tmp/sfsim-deploy/ >/dev/null; done
-    as_root 'zypper -n --no-gpg-checks in --allow-unsigned-rpm /tmp/sfsim-deploy/*.rpm 2>&1 | grep -vE "^(Loading|Retrieving|Reading|Resolving)" | tail -4'
+    # --force, as sfsim run: a package rebuilt with the same version goes in again; the exit code is zypper's
+    as_root 'zypper -n --no-gpg-checks in --allow-unsigned-rpm --force /tmp/sfsim-deploy/*.rpm > /tmp/sfsim-deploy.log 2>&1; rc=$?
+      grep -vE "^(Loading|Retrieving|Reading|Resolving)" /tmp/sfsim-deploy.log | tail -4; exit $rc' ||
+      die "install failed (see above): not an RPM, or a dependency Jolla's repositories do not have?"
     ;;
 
   shot) need_running; qmp shot "${1:-sailfish-$(date +%H%M%S).png}" ;;
