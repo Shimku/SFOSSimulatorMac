@@ -22,5 +22,7 @@ Page {
                 text: "@NAME@"
             }
         }
+
+        VerticalScrollDecorator { }
     }
 }
