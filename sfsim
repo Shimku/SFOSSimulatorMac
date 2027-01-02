@@ -103,7 +103,9 @@ SESSION_ENV='export XDG_RUNTIME_DIR=/run/user/100000 DBUS_SESSION_BUS_ADDRESS=un
 
 wait_ready() {
   for _ in $(seq 1 90); do
-    if as_root 'journalctl -b -o cat --no-pager 2>/dev/null | grep -q "Started The lipstick UI"' 2>/dev/null; then return 0; fi
+    # lipstick tells systemd when it is up (Type=notify). Not its "Started" line in the journal: the
+    # journal keeps only 1 MB, so a phone resumed after an hour or two no longer has that line.
+    if as_user "$SESSION_ENV; systemctl --user is-active --quiet lipstick" 2>/dev/null; then return 0; fi
     running || die "QEMU exited; see $HERE/logs/qemu.log"
     sleep 1
   done
