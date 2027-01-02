@@ -41,7 +41,8 @@ free_gb=$(df -g "$HERE" | awk 'NR==2 {print $4}')
 [ "$free_gb" -ge 12 ] || die "need about 12 GB free disk during setup, have ${free_gb} GB"
 command -v brew >/dev/null || die "Homebrew is required: https://brew.sh"
 # already set up here: a new image replaces the one the phone's disk is built on
-if pgrep -f "^qemu-system-aarch64 -name Sailfish |^(/bin/)?bash .*/scripts/run-vm\.sh" >/dev/null 2>&1; then
+# (only a simulator from this folder: QEMU's command line names its disk here)
+if ps -axo command= | grep -F -- "$W/vm/" | grep -qE "^qemu-system-aarch64 -name Sailfish "; then
   die "the simulator is running: stop it first (sfsim stop), then run setup again"
 fi
 if [ -f "$W/vm/user.qcow2" ] && [ $ERASE = 0 ]; then
