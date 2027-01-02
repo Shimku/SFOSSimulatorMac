@@ -69,10 +69,10 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | | |
 |---|---|
 | `sfsim run` | build, install, launch |
-| `sfsim watch` | reload on save, showing any error the app then logs |
+| `sfsim watch` | reload on save (a C++ file in `src/` rebuilds), showing any error the app then logs |
 | `sfsim logs -f` | app log |
 | `sfsim docs pulldownmenu` | search the Silica docs |
-| `sfsim ui` | what is on screen |
+| `sfsim ui` | what is on screen (switches with `[on]` or `[off]`) |
 | `sfsim shot screen.png` | screenshot |
 | `sfsim record` | record the screen to a .mov (`sfsim record clip.mov 10` for 10 s; Cmd+Shift+R in the window) |
 | `sfsim check` | Harbour validator |
@@ -91,6 +91,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim device c` | Jolla C (`c2`, `c`, `phone`); restart after |
 | `sfsim stop` / `sfsim start` | stop saves the phone, start resumes it in about 3 s (`--cold`: boot fresh) |
 | `sfsim reset` | wipe the simulator |
+| `sfsim help` | every command (`sfsim run --help`: one) |
 
 ## Phone
 

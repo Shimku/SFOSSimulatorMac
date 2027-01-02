@@ -88,7 +88,7 @@ TOOLS = [
                      "properties": {"x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"},
                                     "y2": {"type": "number"}, "duration_ms": {"type": "integer", "default": 300}, **SHOT}}},
     {"name": "sailfish_ui",
-     "description": "Visible text, buttons, menu items and text fields, with the pixel position of each centre. Apps from `sfsim new`.",
+     "description": "Visible text, buttons, menu items, switches (with [on] or [off]) and text fields, with the pixel position of each centre. Apps from `sfsim new`.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_tap_text",
      "description": "Tap the visible item whose text or label matches (exact match first, then substring), e.g. a button, menu item or list entry. Open pull-down menus first with sailfish_gesture pulley.",

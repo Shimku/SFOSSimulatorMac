@@ -11,7 +11,7 @@
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
 #   sfsim run [DIR]                 check, build, install and launch the app in DIR (default .)
 #   sfsim build [DIR]               build and install without launching
-#   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app with it
+#   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app (in src/: rebuilds it)
 #   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following)
 #   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
@@ -151,7 +151,7 @@ start_vm() { # DISK [run-vm.sh options...]
   local qpid; qpid=$(pgrep -f "^qemu-system-aarch64 -name Sailfish " | head -1)
   if [ -n "$qpid" ]; then
     nohup "$HERE/scripts/clockkeeper.sh" "$qpid" ssh "${SSHOPTS[@]}" root@127.0.0.1 >/dev/null 2>&1 &
-    echo $! > "$SOCK/clockkeeper.pid"
+    echo $! > "$SOCK/clockkeeper.pid"; disown $! 2>/dev/null || true   # no "Terminated" line when this shell stops it
   fi
   local fix=""; [ $resumed = 1 ] && fix="systemctl reset-failed home-defaultuser-Shared.mount; systemctl start home-defaultuser-Shared.mount;"
   local tz gtz; tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')
@@ -278,6 +278,18 @@ app_arg() { # DIR or APPID -> APPID
   project_id "$d"
 }
 
+build_lock() { # ID: one build of an app at a time (sfsim watch in one terminal, sfsim run in another),
+  # since each build starts by clearing ~/build/ID in the guest, RPM and all. Held until this sfsim ends.
+  local l="$SOCK/build-$1.lock" p said=
+  mkdir -p "$SOCK"
+  until mkdir "$l" 2>/dev/null; do
+    p=$(cat "$l/pid" 2>/dev/null)
+    if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$l"; continue; fi   # left by a stopped sfsim
+    [ -n "$said" ] || { echo "==> waiting for the other build of $1 to finish" >&2; said=1; }
+    sleep 0.5
+  done
+  echo $$ > "$l/pid"; trap "rm -rf '$l'" EXIT
+}
 build_project() { # DIR -> prints the RPM path in the guest
   local dir="$1" id; id=$(project_id "$dir")
   local spec; spec=$(basename "$(ls "$dir"/rpm/*.spec | head -1)")
@@ -293,7 +305,9 @@ build_project() { # DIR -> prints the RPM path in the guest
     --define 'debug_package %{nil}' --define '_smp_mflags -j4' --define \"_rpmdir \$PWD/RPMS\" \
     --define \"_sourcedir \$PWD/rpm\" --define '_rpmfilename %%{name}-%%{version}-%%{release}.%%{arch}.rpm' \
     --define '__patch patch' --buildroot=\$PWD/installroot -bb rpm/$spec > build.log 2>&1 \
-    || { tail -30 build.log; exit 1; }" >&2 || die "build failed (see above)"
+    || { e=': (fatal )?error:|undefined reference|No rule to make target|Project ERROR';
+         if grep -qE \"\$e\" build.log; then grep -E -A5 \"\$e\" build.log | head -60; else tail -30 build.log; fi
+         echo \"(the whole build log: sfsim ssh cat build/$id/build.log)\"; exit 1; }" >&2 || die "build failed (see above)"
   local rpm; rpm=$(as_user "ls -t ~/build/$id/RPMS/*.rpm 2>/dev/null | grep -v -- '-debug' | head -1")
   [ -n "$rpm" ] || die "build produced no RPM"
   mkdir -p "$dir/RPMS"; scp "${SCPOPTS[@]}" "defaultuser@127.0.0.1:$rpm" "$dir/RPMS/" >/dev/null
@@ -306,10 +320,17 @@ install_rpm_in_sim() { # GUEST_RPM_PATH
     die "install failed (see above). Missing dependency? Check the Requires: lines in rpm/*.spec"
 }
 
-new_project() { # NAME [--cpp]
-  local name="${1:-}" kind=qml
+new_project() { # NAME [--cpp]; --cpp may come first, and a name of several words needs no quotes
+  local name="" kind=qml a
+  for a in "$@"; do
+    case "$a" in
+      --cpp) kind=cpp ;;
+      -h|--help) echo "usage: sfsim new NAME [--cpp]   (a new app in ./NAME: QML and Python, or C++ and QML)"; exit 0 ;;
+      -*) die "usage: sfsim new NAME [--cpp]   (unknown option $a)" ;;
+      *) name="${name:+$name }$a" ;;
+    esac
+  done
   [ -n "$name" ] || die "usage: sfsim new NAME [--cpp]"
-  [ "${2:-}" = "--cpp" ] && kind=cpp
   # the id: accents taken off (Café: cafe), anything else not a letter or digit a hyphen
   local slug; slug=$(python3 -c 'import re, sys, unicodedata
 s = unicodedata.normalize("NFKD", sys.argv[1]).encode("ascii", "ignore").decode().lower()
@@ -373,7 +394,7 @@ EOF
       local dir; dir=$(project_dir "${1:-.}"); local id; id=$(project_id "$dir")
       phone_host >/dev/null   # not paired yet: say so before building
       ensure_running
-      local grpm; grpm=$(build_project "$dir") || exit 1
+      build_lock "$id"; local grpm; grpm=$(build_project "$dir") || exit 1
       local rpm="$dir/RPMS/$(basename "$grpm")"
       local arch; arch=$(on_phone 'uname -m')
       case "$(basename "$rpm")" in
@@ -452,6 +473,15 @@ gesture() {
 }
 
 cmd="${1:-help}"; shift || true
+# sfsim COMMAND --help: that command's lines from the help above (not a folder or an app called --help)
+if [ "${1:-}" = --help ] || [ "${1:-}" = -h ]; then
+  usage=$(sed -n '2,/^set -euo/p' "$0" | sed '$d;s/^# \{0,1\}//' | awk -v c="$cmd" '
+    /^  sfsim / { s = substr($0, 3); i = index(s, "  "); if (i) s = substr(s, 1, i - 1)   # the command, not its text
+                  show = (s ~ ("(sfsim|[|]) " c "( |$)")) }
+    /^  sfsim / || /^        / { if (show) print; next }
+    { show = 0 }')
+  [ -n "$usage" ] && { echo "$usage"; exit 0; }
+fi
 case "$cmd" in
   start)
     if [ "${1:-}" = --cold ] || [ "${2:-}" = --cold ]; then
@@ -503,13 +533,13 @@ case "$cmd" in
   new) new_project "$@" ;;
   build)
     dir=$(project_dir "${1:-.}"); ensure_running
-    rpm=$(build_project "$dir") || exit 1
+    build_lock "$(project_id "$dir")"; rpm=$(build_project "$dir") || exit 1
     install_rpm_in_sim "$rpm"
     ;;
   run)
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
     mkdir -p "$SOCK"; echo "$dir" > "$SOCK/last-project"   # the app's Run button follows this
-    rpm=$(build_project "$dir") || exit 1
+    build_lock "$(project_id "$dir")"; rpm=$(build_project "$dir") || exit 1
     install_rpm_in_sim "$rpm"
     as_root "$GUEST approve $id" >/dev/null 2>&1 || true   # accept its sandbox permissions, as a user would
     echo "==> launching $id"
@@ -523,7 +553,7 @@ case "$cmd" in
     ;;
   check)
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
-    rpm=$(build_project "$dir") || exit 1   # always the current code, not an older package
+    build_lock "$(project_id "$dir")"; rpm=$(build_project "$dir") || exit 1   # always the current code, not an older package
     echo "==> Jolla's Harbour validator on $(basename "$rpm")"
     as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm 2>&1" | sed 's/\x1b\[[0-9;]*m//g' |
       grep -E "^(ERROR|WARNING|INFO.*FAQ)|^[A-Z][A-Za-z ]+$|PASSED|FAILED|Validation" | grep -vE "^=+$" | sed 's/^/  /'
@@ -545,11 +575,20 @@ case "$cmd" in
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
     stamp=$(mktemp); trap 'rm -f "$stamp"' EXIT   # edits made from here on get picked up
     as_root "test -f /usr/share/applications/$id.desktop" || "$SFSIM" run "$dir" || true
-    echo "watching $dir/qml and $dir/python: save a file to reload $id (Ctrl+C to stop)"
+    watched=$(cd "$dir" && ls -d qml python src 2>/dev/null | tr '\n' ' ')
+    echo "watching ${watched% } in $dir: save a file to reload $id (Ctrl+C to stop)"
     while sleep 0.4; do
-      changed=$(find "$dir/qml" "$dir/python" -type f -newer "$stamp" 2>/dev/null | head -1)
+      # editors' swap, backup and test files (.x.swp, x~, vim's 4913) are not edits
+      changed=$(find "$dir/qml" "$dir/python" "$dir/src" -type f ! -name '.*' ! -name '*~' ! -name 4913 ! -name '*.pyc' \
+        -newer "$stamp" 2>/dev/null | head -1)
       [ -z "$changed" ] && continue
       touch "$stamp"
+      case "$changed" in
+        "$dir/src/"*)   # C++: build, install and launch again, showing compiler errors
+          echo "$(date +%T) $(basename "$changed") changed: building"
+          "$SFSIM" run "$dir" 2>&1 | sed 's/^/         /' || true
+          continue ;;
+      esac
       (cd "$dir" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - $(ls -d qml python 2>/dev/null)) | as_root "tar xzf - -C /usr/share/$id 2>/dev/null"
       as_root "$GUEST launch $id" >/dev/null
       echo "$(date +%T) reloaded after $(basename "$changed") changed"
@@ -581,7 +620,8 @@ case "$cmd" in
 print("Visible in the app (tap with: sfsim tap X Y, or sfsim tap-text \"label\"):")
 for e in items:
     kind = "text field" if e.get("field") else e["type"]
-    print("  (%4d, %4d)  %-16s %s" % (e["x"], e["y"], kind[:16], e["text"][:80]))'
+    state = {True: "  [on]", False: "  [off]"}.get(e.get("checked"), "")
+    print("  (%4d, %4d)  %-16s %s%s" % (e["x"], e["y"], kind[:16], e["text"][:80], state))'
     ;;
   tap-text)
     need_running; [ $# -ge 1 ] || die "usage: sfsim tap-text \"label\""

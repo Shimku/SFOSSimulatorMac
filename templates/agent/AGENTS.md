@@ -18,7 +18,7 @@ Do not say a feature works until a screenshot shows it.
 |---|---|---|
 | `sailfish_run` | `sfsim run` | lint, build, install, launch; returns errors, log and screenshot |
 | `sailfish_screenshot` | `sfsim shot out.png` | screenshot in the phone's pixels (720x1600 on the default Jolla C2) |
-| `sailfish_ui` | `sfsim ui` | every visible text, button, menu item and field with its tap position |
+| `sailfish_ui` | `sfsim ui` | every visible text, button, menu item, switch (on or off) and field with its tap position |
 | `sailfish_tap_text` label | `sfsim tap-text "Save"` | tap the item with that text |
 | `sailfish_tap` x y | `sfsim tap X Y` | tap at pixel coordinates of the screenshot |
 | `sailfish_swipe` x1 y1 x2 y2 | `sfsim swipe X1 Y1 X2 Y2` | swipe or drag |
