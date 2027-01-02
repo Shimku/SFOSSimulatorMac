@@ -15,7 +15,7 @@ This downloads Sailfish OS from Jolla and asks you to accept Jolla's terms. When
 sfsim selftest
 ```
 
-You should see `38 passed, 0 failed`. If it fails, look at the report it prints.
+You should see `39 passed, 0 failed`. If it fails, look at the report it prints.
 
 Running `setup.sh` again later builds the simulator afresh and erases its phone (installed apps, their data, accounts): it asks before it does.
 

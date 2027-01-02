@@ -51,7 +51,7 @@
 #
 # Other
 #   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
-#   sfsim selftest                  boot a throwaway copy, run its 38 checks, write a report
+#   sfsim selftest                  boot a throwaway copy, run its 39 checks, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
 set -euo pipefail
@@ -251,6 +251,13 @@ st_net_sms() {   # [TEXT]: in the message history within 30 s (a freshly made ph
   local t="${1:-sfsim selftest SMS}"
   "$SFSIM" sms +447700900999 "$t" >/dev/null &&
     st_wait 30 "as_user \"\$SESSION_ENV; commhistory-tool listgroups\" | grep -q '$t'"
+}
+st_watch() {   # DIR: sfsim watch runs there and reloads the app when a QML file is saved
+  local log rc=1 w; log=$(mktemp)
+  "$SFSIM" watch "$1" > "$log" 2>&1 & w=$!
+  sleep 3; touch "$1/qml/pages/MainPage.qml"
+  st_wait 15 "grep -q 'reloaded after MainPage.qml' '$log'" && rc=0
+  kill $w 2>/dev/null; wait $w 2>/dev/null; rm -f "$log"; return $rc
 }
 st_battery() {   # the level and charger reach mce, as a phone's battery would
   local rc=1
@@ -623,16 +630,23 @@ if not sections:
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
     stamp=$(mktemp); trap 'rm -f "$stamp"' EXIT   # edits made from here on get picked up
     as_root "test -f /usr/share/applications/$id.desktop" || "$SFSIM" run "$dir" || true
-    watched=$(cd "$dir" && ls -d qml python src 2>/dev/null | tr '\n' ' ')
-    echo "watching ${watched% } in $dir: save a file to reload $id (Ctrl+C to stop)"
+    # what is there of these (a QML project has no src/ or .pro: a missing one would stop find under set -e)
+    paths=() watched=""
+    for w in "$dir/qml" "$dir/python" "$dir/src" "$dir/rpm" "$dir/icons" "$dir"/*.desktop "$dir"/*.pro; do
+      if [ -e "$w" ]; then paths+=("$w"); fi
+    done
+    for w in qml python src; do if [ -d "$dir/$w" ]; then watched="$watched $w"; fi; done
+    echo "watching${watched} in $dir: save a file to reload $id (Ctrl+C to stop)"
+    echo "(src/, rpm/, icons/, the .desktop and .pro files: built and installed again)"
     while sleep 0.4; do
       # editors' swap, backup and test files (.x.swp, x~, vim's 4913) are not edits
-      changed=$(find "$dir/qml" "$dir/python" "$dir/src" -type f ! -name '.*' ! -name '*~' ! -name 4913 ! -name '*.pyc' \
-        -newer "$stamp" 2>/dev/null | head -1)
+      changed=$(find "${paths[@]}" -type f ! -name '.*' ! -name '*~' ! -name 4913 ! -name '*.pyc' \
+        -newer "$stamp" 2>/dev/null | head -1) || true   # head closing early, or a file gone mid-scan
       [ -z "$changed" ] && continue
       touch "$stamp"
       case "$changed" in
-        "$dir/src/"*)   # C++: build, install and launch again, showing compiler errors
+        "$dir/qml/"*|"$dir/python/"*) ;;
+        *)   # C++, packaging, icons, permissions: build, install and launch again, showing build errors
           echo "$(date +%T) $(basename "$changed") changed: building"
           "$SFSIM" run "$dir" 2>&1 | sed 's/^/         /' || true
           continue ;;
@@ -879,6 +893,7 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       check "clipboard Mac to phone and back" "'$SFSIM' paste 'sfsim-clip-test' >/dev/null && st_wait 5 \"'$SFSIM' copy | grep -q sfsim-clip-test\""
       printf '%s' "$mac_clip" | pbcopy
       check "Harbour validator passes"       "'$SFSIM' check '$tproj/self-test'"
+      check "reload on save (sfsim watch)"   "st_watch '$tproj/self-test'"
       check "launch a Jolla app (Notes)"     "'$SFSIM' launch jolla-notes | grep -q launched; rc=\$?; as_root '$GUEST stop jolla-notes'; (exit \$rc)"
       check "Jolla Store opens"              "'$SFSIM' launch store-client | grep -q launched; rc=\$?; as_root '$GUEST stop store-client'; (exit \$rc)"
       check "mobile network: SIM in Sailfish" st_net_sim
