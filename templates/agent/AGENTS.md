@@ -42,7 +42,7 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_clipboard` | `sfsim copy --print` | what the phone's clipboard holds (after testing your app's Copy) |
 | `sailfish_shell` command | `sfsim ssh 'cmd'` | run a shell command in the simulator |
 | `sailfish_apps` / `sailfish_launch` | `sfsim apps`, `sfsim launch ID` | installed apps; start one |
-| `sailfish_status` | `sfsim status` | is the simulator running |
+| `sailfish_status` | `sfsim status` | is the simulator running; its screen, internet and keyboard; your apps, open or not |
 | `sailfish_check` | `sfsim check` | Jolla's Harbour store validator on the built package |
 | `sailfish_uninstall` | `sfsim uninstall ID` | stop an app and remove it with its data (`keep_data` keeps it) |
 | `sailfish_phone_run` | `sfsim phone run` | install and launch on the real phone |
