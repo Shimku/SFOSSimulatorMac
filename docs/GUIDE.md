@@ -76,6 +76,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim shot screen.png` | screenshot |
 | `sfsim record` | record the screen to a .mov (`sfsim record clip.mov 10` for 10 s; Cmd+Shift+R in the window) |
 | `sfsim check` | Harbour validator |
+| `sfsim uninstall harbour-my-app` | stop and remove an app and its data (`--keep-data` keeps the data) |
 | `sfsim keyboard` | show or hide the on-screen keyboard (Cmd+K; `status`: which it is) |
 | `sfsim paste "text"` | paste (empty: Mac clipboard) |
 | `sfsim copy` | the phone's clipboard to the Mac, with your app in front (`--print`: only show it) |

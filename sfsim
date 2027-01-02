@@ -16,6 +16,7 @@
 #   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
 #   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
+#   sfsim uninstall APP [--keep-data]   remove an app of yours: stops it, removes it and its data
 #
 # Driving the phone (CLI and MCP)
 #   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
@@ -669,6 +670,27 @@ if not sections:
       die "install failed (see above): not an RPM, or a dependency Jolla's repositories do not have?"
     ;;
 
+  uninstall)
+    need_running; keep=0 app=""
+    for a in "$@"; do
+      case "$a" in --keep-data) keep=1 ;; -*) die "usage: sfsim uninstall APP [--keep-data]" ;; *) app="$a" ;; esac
+    done
+    [ -n "$app" ] || die "usage: sfsim uninstall APP [--keep-data]   (APP: an id from sfsim apps, or a project folder)"
+    id=$(app_arg "$app")
+    case "$id" in harbour-*) ;; *) die "$id is not one of your apps (harbour-...); Sailfish's own apps stay" ;; esac
+    as_root "rpm -q $id >/dev/null 2>&1" || die "$id is not installed (see sfsim apps)"
+    # its data folders follow the desktop file's OrganizationName: read it before the package goes
+    org=$(as_root "sed -n 's/^OrganizationName=//p' /usr/share/applications/$id.desktop 2>/dev/null | head -1") || org=""
+    case "$org" in */*|*" "*) org="" ;; esac
+    as_root "$GUEST stop $id" >/dev/null 2>&1 || true   # still running, it would keep its window and cover
+    as_root "rpm -e $id" || die "could not remove $id (see above)"
+    as_root "rm -f /tmp/sfsim-launch-$id"; as_user "rm -rf ~/build/$id"
+    if [ $keep = 0 ] && [ -n "$org" ]; then
+      as_user "rm -rf ~/.local/share/$org/$id ~/.cache/$org/$id ~/.config/$org/$id"
+      echo "uninstalled $id and its data"
+    elif [ -n "$org" ]; then echo "uninstalled $id (its data stays in ~/.local/share/$org/$id)"
+    else echo "uninstalled $id"; fi
+    ;;
   shot) need_running; qmp shot "${1:-sailfish-$(date +%H%M%S).png}" ;;
   tap) need_running; [ $# -eq 2 ] || die "usage: sfsim tap X Y"; qmp tap "$1" "$2" ;;
   swipe) need_running; [ $# -ge 4 ] || die "usage: sfsim swipe X1 Y1 X2 Y2 [ms]"; qmp swipe "$@" ;;
