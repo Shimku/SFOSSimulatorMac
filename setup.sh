@@ -1,5 +1,5 @@
 #!/bin/bash
-# ./setup.sh [--keep-builder] [--accept-terms]
+# ./setup.sh [--keep-builder] [--accept-terms] [--erase-phone]
 #
 # About 12 min, ~2 GB download, ~12 GB free.
 # Homebrew: QEMU, 7-Zip.
@@ -10,6 +10,8 @@
 #
 # Shows Jolla's Sailfish OS Terms of Use from the download. Type accept.
 # --accept-terms if you already did.
+# Run again on a Mac already set up, it builds the simulator afresh and erases its phone (apps,
+# data, accounts): it asks first, or --erase-phone.
 # Packages from releases.jolla.com / releases.sailfishos.org.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,12 +24,13 @@ TERMS_FILE=./usr/share/jolla-settings/platform-eula/sailfish_termsofuse-en_GB.tx
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { printf '\033[31msetup: %s\033[0m\n' "$*" >&2; exit 1; }
 
-KEEP=0; ACCEPT=0
+KEEP=0; ACCEPT=0; ERASE=0
 for a in "$@"; do
   case "$a" in
     --keep-builder) KEEP=1 ;;
     --accept-terms) ACCEPT=1 ;;
-    *) die "unknown option $a (options: --keep-builder, --accept-terms)" ;;
+    --erase-phone) ERASE=1 ;;
+    *) die "unknown option $a (options: --keep-builder, --accept-terms, --erase-phone)" ;;
   esac
 done
 
@@ -37,6 +40,25 @@ sysctl -n kern.hv_support | grep -q 1 || die "the Hypervisor framework is not av
 free_gb=$(df -g "$HERE" | awk 'NR==2 {print $4}')
 [ "$free_gb" -ge 12 ] || die "need about 12 GB free disk during setup, have ${free_gb} GB"
 command -v brew >/dev/null || die "Homebrew is required: https://brew.sh"
+# already set up here: a new image replaces the one the phone's disk is built on
+if pgrep -f "^qemu-system-aarch64 -name Sailfish |^(/bin/)?bash .*/scripts/run-vm\.sh" >/dev/null 2>&1; then
+  die "the simulator is running: stop it first (sfsim stop), then run setup again"
+fi
+if [ -f "$W/vm/user.qcow2" ] && [ $ERASE = 0 ]; then
+  echo "A simulator is already set up here. Setup builds it again from scratch, which erases its phone:"
+  echo "the apps installed on it, their data, and any accounts signed in. Your project folders stay."
+  if [ -t 0 ] && [ -t 1 ]; then
+    read -r -p "Type 'erase' to go on: " answer
+    [ "$answer" = erase ] || die "nothing changed"
+  else
+    die "a simulator is already set up here; to build it again and erase its phone, pass --erase-phone"
+  fi
+fi
+# the builder VM's ssh port
+if ! pgrep -f "name sfbuilder" >/dev/null && nc -z -w1 127.0.0.1 2222 2>/dev/null; then
+  who=$(lsof -nP -iTCP:2222 -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}')
+  die "port 2222, which the builder VM uses, is taken by another program${who:+ ($who)}; stop it and run setup again"
+fi
 echo "ok: $(sw_vers -productName) $(sw_vers -productVersion), $(sysctl -n machdep.cpu.brand_string), ${free_gb} GB free"
 
 step "Installing QEMU and 7-Zip (Homebrew)"
@@ -55,7 +77,8 @@ if [ ! -f debian-arm64.qcow2 ]; then
   mv debian-arm64.qcow2.part debian-arm64.qcow2
 fi
 if [ ! -f "$TARGET" ]; then
-  curl -fL --progress-bar -o "$TARGET.part" "https://releases.sailfishos.org/sdk/targets/$TARGET"
+  curl -fL --progress-bar -o "$TARGET.part" "https://releases.sailfishos.org/sdk/targets/$TARGET" ||
+    die "could not download the Sailfish SDK target from releases.sailfishos.org"
   mv "$TARGET.part" "$TARGET"
 fi
 curl -fsSL -o "$TARGET.md5sum" "https://releases.sailfishos.org/sdk/targets/$TARGET.md5sum"

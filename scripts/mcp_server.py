@@ -168,6 +168,17 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
     {"name": "sailfish_status", "description": "Is the simulator running? Starts nothing.",
      "inputSchema": {"type": "object", "properties": {}}},
+    {"name": "sailfish_battery",
+     "description": "The simulated battery: set its level (0-100) and whether it is charging, discharging or full, to test how the app reacts (low-battery modes, charging icons). No arguments: the current state.",
+     "inputSchema": {"type": "object", "properties": {
+         "level": {"type": "integer", "minimum": 0, "maximum": 100},
+         "charger": {"type": "string", "enum": ["charging", "discharging", "full"]}}}},
+    {"name": "sailfish_keyboard",
+     "description": "Show Sailfish's on-screen keyboard when a text field has focus (true), or keep it hidden because the Mac keyboard is attached (false), to see how a page looks with the keyboard up. No arguments: which it is.",
+     "inputSchema": {"type": "object", "properties": {"on_screen": {"type": "boolean"}}}},
+    {"name": "sailfish_clipboard",
+     "description": "Read the phone's clipboard, as the app in front sees it (an app made with sfsim new), e.g. after testing a Copy action. To put text on it, use sailfish_paste.",
+     "inputSchema": {"type": "object", "properties": {}}},
 ]
 
 
@@ -187,8 +198,9 @@ def call(name, a):
     if name == "sailfish_swipe":
         rc, out = sfsim("swipe", int(a["x1"]), int(a["y1"]), int(a["x2"]), int(a["y2"]), int(a.get("duration_ms", 300)))
         return after_action(a, out or "swiped"), rc != 0
-    if name == "sailfish_ui":
+    if name == "sailfish_ui":   # its hint names these tools, not the terminal commands
         rc, out = sfsim("ui")
+        out = out.replace('(tap with: sfsim tap X Y, or sfsim tap-text "label")', "(tap with sailfish_tap x y, or sailfish_tap_text)")
         return text(out), rc != 0
     if name == "sailfish_tap_text":
         rc, out = sfsim("tap-text", a["text"])
@@ -278,6 +290,16 @@ def call(name, a):
     if name == "sailfish_status":
         rc, out = sfsim("status")
         return text(out), False
+    if name == "sailfish_battery":
+        args = ([str(a["level"])] if a.get("level") is not None else []) + ([a["charger"]] if a.get("charger") else [])
+        rc, out = sfsim("battery", *args)
+        return text(out), rc != 0
+    if name == "sailfish_keyboard":
+        rc, out = sfsim("keyboard", "status" if a.get("on_screen") is None else ("on-screen" if a["on_screen"] else "hidden"), timeout=60)
+        return text(out), rc != 0
+    if name == "sailfish_clipboard":
+        rc, out = sfsim("copy", "--print")
+        return text(out if rc != 0 else ("clipboard: " + out if out else "the clipboard is empty")), rc != 0
     raise KeyError(name)
 
 

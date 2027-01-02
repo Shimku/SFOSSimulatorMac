@@ -46,8 +46,8 @@ Phone and Messages work on a simulated SIM and network. `sfsim call` rings the p
 ```
 macOS (Apple Silicon)
  ├─ Sailfish Simulator.app (Swift, built locally) ── VNC over a Unix socket ─┐
- ├─ sfsim CLI / sfsim mcp ── ssh, QMP ──────────────────────────────────────┤
- └─ QEMU (Homebrew), -M virt -accel hvf ◄──────────────────────────────────┘
+ ├─ sfsim CLI / sfsim mcp ── ssh, QMP ───────────────────────────────────────┤
+ └─ QEMU (Homebrew), -M virt -accel hvf ◄────────────────────────────────────┘
      ├─ kernel: Linux 6.12 LTS, generic arm64
      └─ rootfs: Jolla's aarch64 repos, installed with zypper from the SDK target
          ├─ graphics: Mesa llvmpipe on virtio-gpu, no libhybris
@@ -63,7 +63,7 @@ Timed on an M4 Pro (macOS 26): setup about 11.5 minutes, ~2 GB download. Boot 8 
 
 ## MCP
 
-`sfsim new` writes an `AGENTS.md` and MCP configs for Claude Code and Cursor. `sfsim mcp` exposes 27 tools. The same actions are also `sfsim` commands.
+`sfsim new` writes an `AGENTS.md` and MCP configs for Claude Code and Cursor. `sfsim mcp` exposes 30 tools. The same actions are also `sfsim` commands.
 
 ## Limits
 

@@ -15,7 +15,9 @@ This downloads Sailfish OS from Jolla and asks you to accept Jolla's terms. When
 sfsim selftest
 ```
 
-You should see `35 passed, 0 failed`. If it fails, look at the report it prints.
+You should see `37 passed, 0 failed`. If it fails, look at the report it prints.
+
+Running `setup.sh` again later builds the simulator afresh and erases its phone (installed apps, their data, accounts): it asks before it does.
 
 ## Make an app
 
@@ -62,15 +64,16 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | | |
 |---|---|
 | `sfsim run` | build, install, launch |
-| `sfsim watch` | reload on save |
+| `sfsim watch` | reload on save, showing any error the app then logs |
 | `sfsim logs -f` | app log |
 | `sfsim docs pulldownmenu` | search the Silica docs |
 | `sfsim ui` | what is on screen |
 | `sfsim shot screen.png` | screenshot |
 | `sfsim record` | record the screen to a .mov (`sfsim record clip.mov 10` for 10 s; Cmd+Shift+R in the window) |
 | `sfsim check` | Harbour validator |
-| `sfsim keyboard` | on-screen keyboard (Cmd+K) |
+| `sfsim keyboard` | show or hide the on-screen keyboard (Cmd+K; `status`: which it is) |
 | `sfsim paste "text"` | paste (empty: Mac clipboard) |
+| `sfsim copy` | the phone's clipboard to the Mac, with your app in front (`--print`: only show it) |
 | `sfsim location helsinki` | GPS (`sfsim location 60.17 24.94`) |
 | `sfsim location walk tampere 50` | move at 50 km/h |
 | `sfsim call` / `sfsim call end` | someone calls (`sfsim call +44... "Name"`, `sfsim call private`) / hangs up |

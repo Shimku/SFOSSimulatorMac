@@ -33,10 +33,16 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_sms` number text | `sfsim sms +447700900123 "text"` | an SMS arrives |
 | `sailfish_network` | `sfsim signal 20`, `sfsim sim out`, `sfsim internet off` | signal, registration, operator, SIM in/out, USSD message, internet on/off; no arguments: the state |
 | `sailfish_logs` | `sfsim logs` | this app's log since it was launched |
+| `sailfish_lint` | `sfsim lint` | check the QML for syntax Qt 5.6 does not support, without building |
 | `sailfish_docs` query | `sfsim docs "pull down menu"` | search the official Silica reference on the device |
 | `sailfish_doc` page | `sfsim doc pulldownmenu` | read one reference page (properties, signals, examples) |
 | `sailfish_icons` filter | `sfsim icons arrow` | built-in icon names for `image://theme/...` |
+| `sailfish_battery` | `sfsim battery 15 charging` | battery level and charger (`charging`, `discharging`, `full`); no arguments: the state |
+| `sailfish_keyboard` | `sfsim keyboard on-screen` | show Sailfish's on-screen keyboard for text fields, or keep it hidden; no arguments: which |
+| `sailfish_clipboard` | `sfsim copy --print` | what the phone's clipboard holds (after testing your app's Copy) |
 | `sailfish_shell` cmd | `sfsim ssh 'cmd'` | run a shell command in the simulator |
+| `sailfish_apps` / `sailfish_launch` | `sfsim apps`, `sfsim launch ID` | installed apps; start one |
+| `sailfish_status` | `sfsim status` | is the simulator running |
 | `sailfish_check` | `sfsim check` | Jolla's Harbour store validator on the built package |
 | `sailfish_phone_run` | `sfsim phone run` | install and launch on the real phone |
 

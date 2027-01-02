@@ -23,13 +23,13 @@
 #   sfsim tap X Y | swipe X1 Y1 X2 Y2 [ms] | type "text" | key NAME...
 #   sfsim ui | tap-text "label"     what is on screen (texts, buttons, fields + positions) | tap by label
 #   sfsim gesture home|close-app|back|pulley|top-menu|unlock
-#   sfsim rotate [left|right|portrait|landscape]   (also Cmd+Left/Right in the window)
-#   sfsim keyboard [on-screen|hidden]   show Sailfish's on-screen keyboard or not (Cmd+K)
+#   sfsim rotate [left|right|portrait|landscape]   turn the phone (no argument: left; Cmd+Left/Right in the window)
+#   sfsim keyboard [on-screen|hidden|status]   Sailfish's on-screen keyboard (no argument: switch it, as Cmd+K does)
 #   sfsim location [PLACE|LAT LON]  where the simulated GPS is (london, helsinki, tokyo, ...)
 #   sfsim location walk PLACE [KMH] move there, 5 km/h unless given
 #   sfsim battery [0-100] [charging|discharging|full]   simulated battery; no argument: its state
 #   sfsim paste [TEXT]              TEXT or the Mac clipboard into the focused field (any characters)
-#   sfsim copy                      the phone's clipboard to the Mac (your sfsim app must be in front)
+#   sfsim copy [--print]            the phone's clipboard to the Mac (your sfsim app must be in front; --print: only show it)
 #   sfsim device [c2|c|phone]       screen: Jolla C2 (default), Jolla C, Jolla Phone 2026; then restart
 #   sfsim apps | launch APP         list installed apps | start one
 #   sfsim docs WORDS | doc PAGE     search / read the Silica reference on the device
@@ -39,7 +39,7 @@
 # Mobile network (ofono's phonesim: Phone, Messages and your app see a modem and SIM)
 #   sfsim call [NUMBER|private] [NAME]   incoming call (default +447700900123) | sfsim call end
 #   sfsim sms NUMBER "text"         incoming SMS
-#   sfsim signal 0-100 | sim in|out | ussd "text"
+#   sfsim signal 0-100 | sim in|out | ussd "text"   (signal, sim, network without an argument: the state)
 #   sfsim network [home|roaming|searching|denied|none [OPERATOR]]   no argument: show the state
 #   sfsim internet [on|off]         the phone's internet (off: connected, but nothing beyond it answers)
 #   Calls you dial ring for 3 s, then answer. Dial 155 for busy, 199 to be called back.
@@ -70,6 +70,8 @@ DISK="$VM/user.qcow2"
 SOCK="/tmp/sfsim-$(id -u)"
 QMP="$SOCK/qmp.sock"
 GUEST=/usr/libexec/sailfish-sim/sfsim-guest
+# what in an app's log means it is broken (sfsim run, sfsim phone run)
+APP_ERRORS="ReferenceError|TypeError|SyntaxError|is not a type|unavailable|Cannot assign|is not defined|Traceback|python error|QML [A-Za-z]+: "
 PHONE_CONF="$HERE/work/phone"
 APP="$HOME/Applications/Sailfish Simulator.app"
 
@@ -113,6 +115,13 @@ start_vm() { # DISK [run-vm.sh options...]
   [ -f "$BASE" ] || die "no image yet: run $HERE/setup.sh first"
   [ -f "$disk" ] || qemu-img create -q -f qcow2 -F qcow2 -b sailfish.qcow2 "$disk"
   mkdir -p "$HERE/logs" "$SOCK"; rm -f "$SOCK/orientation"   # the phone boots upright
+  # QEMU forwards these to the phone; taken by another program, it would only say "QEMU exited"
+  local p who
+  for p in "$PORT" 10234; do
+    nc -z -w1 127.0.0.1 "$p" 2>/dev/null || continue
+    who=$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}')
+    die "port $p, which the simulator needs, is taken by another program${who:+ ($who)}; stop it and start again"
+  done
   local spec; spec=$(device_spec "$(device_name)") || spec=$(device_spec c2)
   set -- "$@" $(echo "$spec" | awk '{printf "--screen %sx%s --kargs sfsim.screen=%sx%s,sfsim.ratio=%s,sfsim.icons=%s,sfsim.mm=%sx%s", $1,$2,$1,$2,$3,$4,$5,$6}')
   echo "$spec" | awk '{print $1, $2}' > "$SOCK/screen"
@@ -253,7 +262,9 @@ project_dir() { # [DIR] -> absolute project dir (must contain rpm/*.spec)
 }
 project_id() { awk '/^Name:/ {print $2; exit}' "$1"/rpm/*.spec; }
 app_arg() { # DIR or APPID -> APPID
-  if [ -n "${1:-}" ] && [ ! -d "$1" ]; then echo "$1"; else project_id "$(project_dir "${1:-.}")"; fi
+  if [ -n "${1:-}" ] && [ ! -d "$1" ]; then echo "$1"; return; fi
+  local d; d=$(project_dir "${1:-.}") || exit 1   # its message is already out; no awk error after it
+  project_id "$d"
 }
 
 build_project() { # DIR -> prints the RPM path in the guest
@@ -346,6 +357,7 @@ EOF
       ;;
     run)
       local dir; dir=$(project_dir "${1:-.}"); local id; id=$(project_id "$dir")
+      phone_host >/dev/null   # not paired yet: say so before building
       ensure_running
       local grpm; grpm=$(build_project "$dir") || exit 1
       local rpm="$dir/RPMS/$(basename "$grpm")"
@@ -484,7 +496,7 @@ case "$cmd" in
     sleep 3
     log=$(as_root "$GUEST logs $id 60" 2>/dev/null || true)
     if [ -n "$log" ]; then echo "==> app log (sfsim logs for more)"; echo "$log"; fi
-    if echo "$log" | grep -qE "ReferenceError|TypeError|SyntaxError|is not a type|unavailable|Cannot assign|is not defined|Traceback|python error|QML [A-Za-z]+: "; then
+    if echo "$log" | grep -qE "$APP_ERRORS"; then
       echo "sfsim: the app logged errors (above)" >&2; exit 2
     fi
     ;;
@@ -520,6 +532,9 @@ case "$cmd" in
       (cd "$dir" && COPYFILE_DISABLE=1 tar --no-xattrs -czf - $(ls -d qml python 2>/dev/null)) | as_root "tar xzf - -C /usr/share/$id 2>/dev/null"
       as_root "$GUEST launch $id" >/dev/null
       echo "$(date +%T) reloaded after $(basename "$changed") changed"
+      # what broke, if anything: the errors in its log since the reload
+      sleep 2
+      as_root "$GUEST logs $id 80" 2>/dev/null | grep -E "$APP_ERRORS" | sed 's/^/         /' || true
     done
     ;;
   deploy)
@@ -568,11 +583,14 @@ if hit: print(hit["x"], hit["y"])' "$*")
     need_running
     f=/etc/mce/60-sailfish-sim-keyboard.ini
     mode="${1:-}"
-    if [ -z "$mode" ]; then as_root "test -f $f" && mode=hidden || mode=on-screen; fi   # toggle
+    if [ "$mode" = status ]; then
+      as_root "test -f $f" && echo "on-screen keyboard: shown" || echo "on-screen keyboard: hidden while the Mac keyboard is attached"; exit 0
+    fi
+    if [ -z "$mode" ]; then as_root "test -f $f" && mode=hidden || mode=on-screen; fi   # switch, as Cmd+K
     case "$mode" in
       on-screen) as_root "printf '[EVDEV_TYPE]\nb0003v0627p0001=IGNORE\n' > $f" ;;
       hidden)    as_root "rm -f $f" ;;
-      *) die "usage: sfsim keyboard [on-screen|hidden]" ;;
+      *) die "usage: sfsim keyboard [on-screen|hidden|status]" ;;
     esac
     # mce decides whether a hardware keyboard is present; it reads this at start
     as_root "systemctl restart mce; sleep 2; mcetool --set-tklock-mode=unlocked >/dev/null 2>&1" || true
@@ -589,7 +607,10 @@ if hit: print(hit["x"], hit["y"])' "$*")
       *) die "usage: sfsim battery [0-100] [charging|discharging|full]" ;;
     esac; done
     as_root "[ -d $P ]" 2>/dev/null || die "this image has no simulated battery yet: run $HERE/setup.sh again"
-    as_root "$set_cmd printf 'battery %s%%, %s, charger %s\n' \$(cat $P/battery_capacity) \$(cat $P/battery_status) \$(cat $P/ac_online)"
+    # read back from the power supply itself: the module's battery_status parameter reads back wrong
+    # (charging as "on", discharging as "unknown")
+    B=/sys/class/power_supply
+    as_root "$set_cmd printf 'battery %s%%, %s, charger %s\n' \$(cat $B/test_battery/capacity) \$(tr A-Z a-z < $B/test_battery/status) \$(sed 's/1/on/;s/0/off/' $B/test_ac/online)"
     ;;
   record)
     need_running
@@ -602,7 +623,7 @@ if hit: print(hit["x"], hit["y"])' "$*")
   call|sms|signal|sim|ussd|network)
     need_running
     if [ "$cmd" = call ] && [ "${1:-}" = end ]; then set -- end
-    elif [ "$cmd" = network ] && [ $# -eq 0 ]; then set -- status
+    elif [ $# -eq 0 ] && { [ "$cmd" = network ] || [ "$cmd" = signal ] || [ "$cmd" = sim ]; }; then set -- status   # no argument: the state
     else set -- "$cmd" "$@"; fi
     # arguments as a JSON list on stdin, so any text (an SMS) arrives as it is
     python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" | as_root "$GUEST net -"
@@ -647,6 +668,8 @@ if hit: print(hit["x"], hit["y"])' "$*")
     # Lipstick shares the clipboard only with the app in front, so this asks that app
     reply=$(inspector_try clip-get) || die "sfsim copy reads the phone's clipboard through the app in front, which must be made with sfsim new. Bring your app to the front and try again."
     text=$(echo "$reply" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("text", ""), end="")')
+    if [ "${1:-}" = --print ]; then printf '%s\n' "$text"; exit 0; fi
+    [ -n "$text" ] || { echo "the phone's clipboard is empty (the Mac's is left as it was)"; exit 0; }
     printf '%s' "$text" | pbcopy; echo "copied to the Mac clipboard: $text"
     ;;
   location)
@@ -729,8 +752,11 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       qmp shot "$report/app.png" >/dev/null 2>&1
       check "sound card (PulseAudio output)"  "as_user 'pactl list short sinks' | grep -q pci"
       check "simulated GPS (sfsim location)" "'$SFSIM' location tokyo >/dev/null && sleep 1.5 && as_user \"\$SESSION_ENV; dbus-send --session --print-reply --dest=org.freedesktop.Geoclue.Providers.Sfsim /org/freedesktop/Geoclue/Providers/Sfsim org.freedesktop.Geoclue.Position.GetPosition\" | grep -q 35.68; rc=\$?; '$SFSIM' location london >/dev/null; (exit \$rc)"
-      # the app in front sees the phone's clipboard change a moment after the paste
+      # the app in front sees the phone's clipboard change a moment after the paste; the Mac's
+      # clipboard is put back as it was afterwards
+      mac_clip=$(pbpaste 2>/dev/null || true)
       check "clipboard Mac to phone and back" "'$SFSIM' paste 'sfsim-clip-test' >/dev/null && st_wait 5 \"'$SFSIM' copy | grep -q sfsim-clip-test\""
+      printf '%s' "$mac_clip" | pbcopy
       check "Harbour validator passes"       "'$SFSIM' check '$tproj/self-test'"
       check "launch a Jolla app (Notes)"     "'$SFSIM' launch jolla-notes | grep -q launched; rc=\$?; as_root '$GUEST stop jolla-notes'; (exit \$rc)"
       check "Jolla Store opens"              "'$SFSIM' launch store-client | grep -q launched; rc=\$?; as_root '$GUEST stop store-client'; (exit \$rc)"
