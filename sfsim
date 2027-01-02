@@ -5,7 +5,7 @@
 #   sfsim start [--headless] [--cold]   resume where you left off (about 3 s) or boot (about 10 s)
 #                                   --headless: no window; --cold: boot fresh, dropping the saved phone
 #   sfsim stop [--shutdown]         save the phone for a quick resume (--shutdown: power it off)
-#   sfsim status | reset            is it up? | wipe back to the clean image
+#   sfsim status | reset [--yes]    is it up? | wipe back to the clean image (asks first in a terminal)
 #
 # Your app
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
@@ -492,6 +492,11 @@ case "$cmd" in
     ;;
   reset)
     running && die "stop the simulator first (sfsim stop)"
+    # in a terminal it asks first (the window app asks in its own dialog, then runs this)
+    if [ "${1:-}" != --yes ] && [ -t 0 ] && [ -t 1 ] && [ -f "$DISK" ]; then
+      read -r -p "This erases the phone: installed apps, their data, signed-in accounts. Type 'erase' to go on: " answer
+      [ "$answer" = erase ] || die "nothing changed"
+    fi
     rm -f "$DISK" "$(qb_file "$DISK")"; echo "reset: next start boots the clean image"
     ;;
 
