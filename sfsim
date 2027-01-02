@@ -11,7 +11,7 @@
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
 #   sfsim run [DIR]                 check, build, install and launch the app in DIR (default: the project you are in)
 #   sfsim build [DIR]               build and install without launching
-#   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app (in src/: rebuilds it)
+#   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app; src/, rpm/, icons/, .desktop: rebuilds it
 #   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following, also when it starts again)
 #   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
