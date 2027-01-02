@@ -8,7 +8,7 @@ Silica, Qt 5.6 / QML. ES5 in the QML files; put logic in `python/app.py`. Runs i
 
 Then look. `sailfish_ui` lists what's on screen. `sailfish_tap_text` / `sailfish_tap` / `sailfish_swipe` / `sailfish_type`. `sailfish_screenshot`.
 
-`sailfish_logs` (or `sfsim logs`) for `ReferenceError`, `Type ... unavailable`, `Cannot assign to non-existent property`. Those never appear at build time.
+`sailfish_logs` (or `sfsim logs`) for `ReferenceError`, `Type ... unavailable`, `Cannot assign to non-existent property`. Those never appear at build time. The replies of `sailfish_tap`, `sailfish_tap_text`, `sailfish_swipe`, `sailfish_type` and `sailfish_key` list the errors the app logged after that action.
 
 Do not say a feature works until a screenshot shows it.
 

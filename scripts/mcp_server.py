@@ -4,11 +4,14 @@
 `sfsim mcp`. `.mcp.json` from `sfsim new`. Tools call the sfsim CLI.
 """
 import base64
+import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,7 +20,7 @@ VERSION = "0.2"
 PROJECT = os.environ.get("SFSIM_PROJECT") or os.getcwd()
 
 INSTRUCTIONS = """Sailfish OS 5.1 in a VM on this Mac.
-After edits, call sailfish_run (lint, build, install, launch; it returns errors, the app log, and a screenshot). Then tap, swipe or type. Check screenshots and sailfish_logs.
+After edits, call sailfish_run (lint, build, install, launch; it returns errors, the app log, and a screenshot). Then tap, swipe or type: each reply has a screenshot and any errors the app logged after it. sailfish_logs has the whole log.
 Coordinates are pixels of the current screen (720x1600 on the default Jolla C2). QML is Qt 5.6 / ES5: let/const, arrows, template strings, ?. and ?? are syntax errors. See AGENTS.md. Use sailfish_docs for Silica."""
 
 
@@ -62,12 +65,53 @@ def project_arg(a):
     return os.path.abspath(os.path.expanduser(d))
 
 
+# what in an app's log means it is broken: the same as APP_ERRORS in sfsim
+APP_ERRORS = re.compile(r"ReferenceError|TypeError|SyntaxError|is not a type|unavailable|Cannot assign|is not defined"
+                        r"|Traceback|python error|QML [A-Za-z]+: ")
+LAST = {"project": None}   # the project sailfish_run last ran
+SEEN = {}                  # project -> the error lines of its log already reported
+
+
+def app_project():
+    if LAST["project"]:
+        return LAST["project"]
+    return PROJECT if glob.glob(os.path.join(PROJECT, "rpm", "*.spec")) else None
+
+
+def app_errors(proj):
+    """The error lines in the app's log since its launch, in order; None if there is no log."""
+    rc, out = sfsim("logs", proj, 400, timeout=20)
+    return [l for l in out.splitlines() if APP_ERRORS.search(l)] if rc == 0 else None
+
+
 def after_action(a, msg, delay=0.8):
-    content = text(msg)
-    if a.get("screenshot", True):
-        time.sleep(delay)
-        content += screenshot_content()
-    return content
+    """The action's message, errors the app logged because of it, and a screenshot."""
+    if not a.get("screenshot", True):
+        return text(msg)
+    proj = app_project()
+    before = SEEN.get(proj) if proj else None
+    time.sleep(delay)
+    got = {}
+    t = threading.Thread(target=lambda: got.update(lines=app_errors(proj))) if proj else None
+    if t:
+        t.start()   # read the log while the screenshot is taken
+    shot = screenshot_content()
+    if t:
+        t.join()
+        after = got.get("lines")
+        if after is not None:
+            SEEN[proj] = after
+            left, new = {}, []
+            for l in before or []:
+                left[l] = left.get(l, 0) + 1
+            for l in after:
+                if left.get(l):
+                    left[l] -= 1
+                else:
+                    new.append(l)
+            if new:
+                msg += "\n\nThe app logged errors (sailfish_logs for the whole log):\n" + "\n".join("  " + l for l in new[-20:])
+    return text(msg) + shot
 
 
 SHOT = {"screenshot": {"type": "boolean", "description": "return a screenshot afterwards (default true)"}}
@@ -182,9 +226,19 @@ TOOLS = [
 ]
 
 
+ACTIONS = {"sailfish_tap", "sailfish_swipe", "sailfish_tap_text", "sailfish_type", "sailfish_paste", "sailfish_key",
+           "sailfish_gesture", "sailfish_rotate", "sailfish_launch"}
+
+
 def call(name, a):
+    if name in ACTIONS and a.get("screenshot", True):
+        proj = app_project()
+        if proj and proj not in SEEN:   # the first action after a launch: what the log holds already
+            SEEN[proj] = app_errors(proj)
     if name == "sailfish_run":
         rc, out = sfsim("run", project_arg(a), timeout=600)
+        LAST["project"] = project_arg(a)
+        SEEN.pop(LAST["project"], None)   # a new launch: its errors are in this reply, later actions report new ones
         content = text(("OK\n" if rc == 0 else "PROBLEMS (exit %d)\n" % rc) + out)
         if rc in (0, 2):  # 2: built and launched, but the app logged errors
             time.sleep(1.0)
