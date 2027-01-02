@@ -217,6 +217,9 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_launch", "description": "Launch an installed app by id (see sailfish_apps).",
      "inputSchema": {"type": "object", "required": ["app"], "properties": {"app": {"type": "string"}, **SHOT}}},
+    {"name": "sailfish_uninstall",
+     "description": "Stop an app of yours (harbour-...) and remove it from the simulator with its data (keep_data: keep the data). Default: the project's app. For a clean first start, or to tidy up test apps.",
+     "inputSchema": {"type": "object", "properties": {"app": {"type": "string"}, "keep_data": {"type": "boolean"}, **PROJ}}},
     {"name": "sailfish_phone_run",
      "description": "Build the app and install and launch it on a real Sailfish phone (paired earlier with `sfsim phone setup`).",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
@@ -363,6 +366,9 @@ def call(name, a):
     if name == "sailfish_launch":
         rc, out = sfsim("launch", a["app"])
         return after_action(a, out, 2.5), rc != 0
+    if name == "sailfish_uninstall":
+        rc, out = sfsim("uninstall", a.get("app") or project_arg(a), *(["--keep-data"] if a.get("keep_data") else []))
+        return text(out.replace("(see sfsim apps)", "(see sailfish_apps)")), rc != 0
     if name == "sailfish_phone_run":
         rc, out = sfsim("phone", "run", project_arg(a), timeout=600)
         return text(out), rc != 0

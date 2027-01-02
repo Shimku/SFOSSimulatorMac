@@ -63,7 +63,7 @@ Timed on an M4 Pro (macOS 26): setup about 11.5 minutes, ~2 GB download. Boot 8 
 
 ## MCP
 
-`sfsim new` writes an `AGENTS.md` and MCP configs for Claude Code and Cursor. `sfsim mcp` exposes 30 tools. The same actions are also `sfsim` commands.
+`sfsim new` writes an `AGENTS.md` and MCP configs for Claude Code and Cursor. `sfsim mcp` exposes 31 tools. The same actions are also `sfsim` commands.
 
 ## Limits
 

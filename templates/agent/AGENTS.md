@@ -44,6 +44,7 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_apps` / `sailfish_launch` | `sfsim apps`, `sfsim launch ID` | installed apps; start one |
 | `sailfish_status` | `sfsim status` | is the simulator running |
 | `sailfish_check` | `sfsim check` | Jolla's Harbour store validator on the built package |
+| `sailfish_uninstall` | `sfsim uninstall ID` | stop an app and remove it with its data (`keep_data` keeps it) |
 | `sailfish_phone_run` | `sfsim phone run` | install and launch on the real phone |
 
 Unknown Silica component: `sailfish_docs` / `sailfish_doc`. Do not guess property names.
