@@ -127,6 +127,16 @@ In Claude Code, trust the folder or the MCP tools stay off: restart `claude` in 
 
 Common mistakes: ES6 in QML (Qt 5.6 is ES5), Qt Quick Controls, invented Silica properties. `sfsim run` runs `qmllint`, and the rest shows in the app log. `AGENTS.md` has the full list.
 
+| If | Then |
+|---|---|
+| The app opens and closes at once, or a page stays empty | `sfsim logs` shows why: a QML error or a Python traceback. `sfsim run` prints them too, and exits with 2 |
+| GPS, sound or pictures do nothing | the permission is missing: add `Location`, `Audio` or `Pictures` to `Permissions=` in the `.desktop` file |
+| `sfsim ui` says "no answer from the app on screen" | it reads apps made with `sfsim new` (they have `qml/sfsim/Inspector.qml`) while they are in front. For other apps, use `sfsim shot` and `sfsim tap X Y` |
+| "waiting for the other build" | `sfsim watch` or another `sfsim run` is building the same app; it goes on when that one is done |
+| The lock screen is up | Device > Unlock (Cmd+Shift+U), or `sfsim gesture unlock` |
+| Old test apps crowd the home screen | `sfsim uninstall harbour-old-app` |
+| A port the simulator needs is taken | `sfsim start` names the program holding it; quit that, or stop the other simulator |
+
 ## Limits
 
 - Graphics are software-rendered. 3D and video are slow.
