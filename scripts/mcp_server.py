@@ -135,7 +135,7 @@ TOOLS = [
      "description": "Visible text, buttons, menu items, switches (with [on] or [off]) and text fields, with the pixel position of each centre. Apps from `sfsim new`.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_tap_text",
-     "description": "Tap the visible item whose text or label matches (exact match first, then substring), e.g. a button, menu item or list entry. Open pull-down menus first with sailfish_gesture pulley.",
+     "description": "Tap the visible item whose text or label matches (exact match first, then substring), e.g. a button, menu item or list entry; the top one if several match (the reply says where the others are). Open pull-down menus first with sailfish_gesture pulley.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
     {"name": "sailfish_type", "description": "Type into the focused text field (tap it first). US keyboard characters. Accents, emoji, several lines: sailfish_paste.",
      "inputSchema": {"type": "object", "required": ["text"], "properties": {"text": {"type": "string"}, **SHOT}}},
@@ -258,6 +258,7 @@ def call(name, a):
         return text(out), rc != 0
     if name == "sailfish_tap_text":
         rc, out = sfsim("tap-text", a["text"])
+        out = out.replace("(sfsim tap X Y)", "(sailfish_tap x y)")
         return after_action(a, out), rc != 0
     if name == "sailfish_type":
         rc, out = sfsim("type", a["text"])

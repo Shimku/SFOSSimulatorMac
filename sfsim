@@ -649,10 +649,16 @@ for e in items:
 want = sys.argv[1].lower()
 exact = [e for e in items if e["text"].lower() == want]
 part = [e for e in items if want in e["text"].lower()]
-hit = (exact or part or [None])[0]
-if hit: print(hit["x"], hit["y"])' "$*")
+found = exact or part
+if found:
+    hit = found[0]
+    note = ""   # the top one is tapped; say where the others are
+    if len(found) > 1:
+        note = "; %d items match, the others at %s (sfsim tap X Y)" % (len(found), ", ".join("%d %d" % (e["x"], e["y"]) for e in found[1:6]))
+    print("%d %d\t%s\t%s" % (hit["x"], hit["y"], hit["text"][:60], note))' "$*")
     [ -n "$xy" ] || die "nothing on screen matches \"$*\" (see: sfsim ui)"
-    qmp tap $xy; echo "tapped \"$*\" at $xy"
+    IFS=$'\t' read -r pos label note <<< "$xy"
+    qmp tap $pos; echo "tapped \"$label\" at $pos$note"
     ;;
   rotate)
     need_running
