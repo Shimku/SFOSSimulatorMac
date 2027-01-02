@@ -7,7 +7,7 @@
   qmp.py SOCK shot OUT.png
   qmp.py SOCK cmd JSON
 """
-import json, socket, sys, time, os
+import json, os, socket, subprocess, sys, time
 
 W, H = 720, 1600   # replaced by the running screen profile (sfsim writes it next to the socket)
 
@@ -82,10 +82,16 @@ def main():
                 raise SystemExit(f"unknown key {k!r}: try ret, esc, backspace, tab, spc, delete, up, down, left, right, "
                                  "home, end, pgup, pgdn, f1-f12, a-z, 0-9, or combinations like ctrl+a, shift+tab")
     elif op == 'shot':
-        out = os.path.abspath(a[0]); ppm = out[:-4] + '.ppm'
-        q.call('screendump', filename=ppm)
-        from PIL import Image
-        Image.open(ppm).save(out); os.remove(ppm); print(out)
+        # QEMU writes the PNG itself (7.1 and later), so no imaging library is needed on the Mac
+        out = os.path.abspath(a[0])
+        try:
+            q.call('screendump', filename=out, format='png')
+        except SystemExit:   # an older QEMU: its PPM, converted
+            ppm = out[:-4] + '.ppm'
+            q.call('screendump', filename=ppm)
+            subprocess.run(['sips', '-s', 'format', 'png', ppm, '--out', out], capture_output=True)
+            os.remove(ppm)
+        print(out)
     elif op == 'cmd':
         print(json.dumps(q.call(**json.loads(a[0])), indent=1))
 
