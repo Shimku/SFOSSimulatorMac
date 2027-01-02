@@ -47,6 +47,14 @@ macOS (Apple Silicon)
 - Clipboard: Lipstick shows it to the keyboard and the app in front. A background service can set it. Reading goes through the Inspector in `sfsim new` projects.
 - `defaultuser` created at build the way `start-autologin` would. First-run wizard marked done. connman Wired on.
 
+## Apps
+
+- `sfsim run` copies the project into the guest (`~/build/ID`), lints its QML with `qmllint`, builds it there with `rpmbuild --build-in-place` (Jolla's gcc and devel packages, so C++ apps compile for aarch64 on the phone's own libraries), installs the RPM with zypper, grants its sandbox permissions over D-Bus, and launches it through `sfsim-guest launch` (invoker, as the launcher does, without its single-instance check). One build per app at a time: a lock in `/tmp/sfsim-$UID/build-ID.lock` holds the others back.
+- After the launch it reads the app's log until the log has been quiet for about a second (a broken app's errors come within a fifth of a second), and exits with 2 on errors or when the app is no longer running.
+- Logs come from the journal, by the app's process ids (`/tmp/sfsim-launch-ID` in the guest: launch time and pids). The journal is kept in RAM; `sfsim start` raises its size from a phone's 1 MB to 32 MB (`/etc/systemd/journald.conf.d/50-sailfish-sim.conf`). `sfsim logs -f` starts following again when that file names a new process.
+- `sfsim watch` copies `qml/` and `python/` straight into the installed app and relaunches it; other changes (C++, the `.desktop` file, the spec, icons) go through `sfsim run`.
+- `sfsim ui`, `tap-text` and `copy` talk to the `Inspector` in `sfsim new` projects: a request file in the guest's `/tmp`, polled by the app's Python side while it is in front.
+
 ## Battery and recording
 
 - Battery: the kernel's test battery and charger (`CONFIG_TEST_POWER`), full and unplugged at boot (`test_power.*` on the kernel command line). `sfsim battery` writes `/sys/module/test_power/parameters`; mce and the status bar pick up the change.
