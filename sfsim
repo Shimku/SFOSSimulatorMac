@@ -316,7 +316,7 @@ build_project() { # DIR -> prints the RPM path in the guest
     --define \"_sourcedir \$PWD/rpm\" --define '_rpmfilename %%{name}-%%{version}-%%{release}.%%{arch}.rpm' \
     --define '__patch patch' --buildroot=\$PWD/installroot -bb rpm/$spec > build.log 2>&1 \
     || { e=': (fatal )?error:|undefined reference|No rule to make target|Project ERROR';
-         if grep -qE \"\$e\" build.log; then grep -E -A5 \"\$e\" build.log | head -60; else tail -30 build.log; fi
+         if grep -qE \"\$e\" build.log; then grep -E -A5 \"\$e\" build.log | head -60; else grep -vE '^\\+|^\$' build.log | tail -12; fi
          echo \"(the whole build log: sfsim ssh cat build/$id/build.log)\"; exit 1; }" >&2 || die "build failed (see above)"
   local rpm; rpm=$(as_user "ls -t ~/build/$id/RPMS/*.rpm 2>/dev/null | grep -v -- '-debug' | head -1")
   [ -n "$rpm" ] || die "build produced no RPM"
@@ -565,11 +565,36 @@ case "$cmd" in
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); ensure_running
     build_lock "$(project_id "$dir")"; rpm=$(build_project "$dir") || exit 1   # always the current code, not an older package
     echo "==> Jolla's Harbour validator on $(basename "$rpm")"
-    as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm 2>&1" | sed 's/\x1b\[[0-9;]*m//g' |
-      grep -E "^(ERROR|WARNING|INFO.*FAQ)|^[A-Z][A-Za-z ]+$|PASSED|FAILED|Validation" | grep -vE "^=+$" | sed 's/^/  /'
-    as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm >/dev/null 2>&1" &&
-      echo "Ready for the Harbour store: upload $dir/RPMS/$(basename "$rpm") at harbour.jolla.com" ||
-      { echo "Not ready for Harbour yet: fix the ERROR lines above."; exit 1; }
+    rc=0; out=$(as_user "cd /tmp && bash /usr/libexec/sdk-harbour-rpmvalidator/rpmvalidation.sh $rpm 2>&1") || rc=$?
+    out=$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')
+    # each failed section with its errors, warnings anywhere, and the sections that passed on one line
+    printf '%s\n' "$out" | python3 -c '
+import re, sys
+lines = sys.stdin.read().splitlines()
+sections, cur = [], None
+for i, l in enumerate(lines):
+    if l.strip() and i + 1 < len(lines) and re.fullmatch(r"=+", lines[i + 1]):
+        cur = {"name": l.strip(), "notes": [], "result": ""}
+        sections.append(cur)
+    elif cur is not None and l.startswith(("ERROR", "WARNING")) or (cur is not None and l.startswith("INFO") and "FAQ" in l):
+        cur["notes"].append(l)
+    elif cur is not None and l.strip() in ("PASSED", "FAILED"):
+        cur["result"] = l.strip()
+clean = [s["name"] for s in sections if s["result"] == "PASSED" and not any(n.startswith("WARNING") for n in s["notes"])]
+for s in sections:
+    if s["name"] in clean or not s["result"]:
+        continue
+    print("  %s: %s" % (s["name"], s["result"]))
+    for n in s["notes"]:
+        print("    " + n)
+if clean:
+    print("  passed: " + ", ".join(clean))
+if not sections:
+    print("\n".join("  " + l for l in lines[-15:]))   # not the output it used to give: show its end'
+    if [ "$rc" = 0 ]; then echo "Ready for the Harbour store: upload $dir/RPMS/$(basename "$rpm") at harbour.jolla.com"
+    else n=$(printf '%s\n' "$out" | grep -c '^ERROR' || true)
+      [ "${n:-0}" = 1 ] && die "not ready for the Harbour store: 1 error above"
+      die "not ready for the Harbour store: ${n:-0} errors above"; fi
     ;;
   lint)
     dir=$(project_dir "${1:-.}"); id=$(project_id "$dir"); need_running
