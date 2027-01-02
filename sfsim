@@ -9,7 +9,7 @@
 #
 # Your app
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
-#   sfsim run [DIR]                 check, build, install and launch the app in DIR (default .)
+#   sfsim run [DIR]                 check, build, install and launch the app in DIR (default: the project you are in)
 #   sfsim build [DIR]               build and install without launching
 #   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app (in src/: rebuilds it)
 #   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following, also when it starts again)
@@ -272,10 +272,14 @@ st_net_call_out() {   # dialled through Sailfish's voicecall service: rings 3 s,
 }
 
 # --- projects ---
-project_dir() { # [DIR] -> absolute project dir (must contain rpm/*.spec)
-  local d; d="$(cd "${1:-.}" 2>/dev/null && pwd)" || die "no such folder: ${1:-.}"
-  ls "$d"/rpm/*.spec >/dev/null 2>&1 || die "$d is not a Sailfish project (no rpm/*.spec). Make one with: sfsim new NAME"
-  echo "$d"
+project_dir() { # [DIR] -> absolute project dir: DIR or the nearest folder above it with rpm/*.spec
+  local d p; d="$(cd "${1:-.}" 2>/dev/null && pwd)" || die "no such folder: ${1:-.}"
+  p="$d"   # from qml/pages too, as git finds its repository
+  until ls "$p"/rpm/*.spec >/dev/null 2>&1; do
+    [ "$p" = / ] && die "$d is not a Sailfish project (no rpm/*.spec here or above). Make one with: sfsim new NAME"
+    p=$(dirname "$p")
+  done
+  echo "$p"
 }
 project_id() { awk '/^Name:/ {print $2; exit}' "$1"/rpm/*.spec; }
 app_arg() { # DIR or APPID -> APPID

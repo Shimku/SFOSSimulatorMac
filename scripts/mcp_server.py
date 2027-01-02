@@ -73,9 +73,15 @@ SEEN = {}                  # project -> the error lines of its log already repor
 
 
 def app_project():
+    """The project sailfish_run last ran, else the one this server was started in (or above it, as sfsim finds it)."""
     if LAST["project"]:
         return LAST["project"]
-    return PROJECT if glob.glob(os.path.join(PROJECT, "rpm", "*.spec")) else None
+    d = os.path.abspath(PROJECT)
+    while not glob.glob(os.path.join(d, "rpm", "*.spec")):
+        if os.path.dirname(d) == d:
+            return None
+        d = os.path.dirname(d)
+    return d
 
 
 def app_errors(proj):
