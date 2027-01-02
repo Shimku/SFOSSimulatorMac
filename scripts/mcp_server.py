@@ -28,7 +28,10 @@ def sfsim(*args, timeout=300):
     try:
         r = subprocess.run([SFSIM, *map(str, args)], cwd=PROJECT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, timeout=timeout, stdin=subprocess.DEVNULL)
-        return r.returncode, r.stdout.strip()
+        out = r.stdout.strip()
+        if r.returncode and "is not a Sailfish project" in out:
+            out += "\n(give project_dir: the app's folder, the one with rpm/ in it)"
+        return r.returncode, out
     except subprocess.TimeoutExpired:
         return 124, "timed out after %d s" % timeout
 
@@ -61,7 +64,8 @@ def text(s):
 
 
 def project_arg(a):
-    d = a.get("project_dir") or PROJECT
+    """project_dir if given, else the project sailfish_run last ran, else the folder this server started in."""
+    d = a.get("project_dir") or LAST["project"] or PROJECT
     return os.path.abspath(os.path.expanduser(d))
 
 
@@ -121,7 +125,7 @@ def after_action(a, msg, delay=0.8):
 
 
 SHOT = {"screenshot": {"type": "boolean", "description": "return a screenshot afterwards (default true)"}}
-PROJ = {"project_dir": {"type": "string", "description": "project folder (default: the folder this server was started in)"}}
+PROJ = {"project_dir": {"type": "string", "description": "project folder (default: the one sailfish_run last ran, else the folder this server was started in)"}}
 
 TOOLS = [
     {"name": "sailfish_run",
