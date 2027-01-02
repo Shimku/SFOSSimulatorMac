@@ -19,12 +19,12 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_run` | `sfsim run` | lint, build, install, launch; returns errors, log and screenshot |
 | `sailfish_screenshot` | `sfsim shot out.png` | screenshot in the phone's pixels (720x1600 on the default Jolla C2) |
 | `sailfish_ui` | `sfsim ui` | every visible text, button, menu item, switch (on or off) and field with its tap position |
-| `sailfish_tap_text` label | `sfsim tap-text "Save"` | tap the item with that text |
+| `sailfish_tap_text` text | `sfsim tap-text "Save"` | tap the item with that text |
 | `sailfish_tap` x y | `sfsim tap X Y` | tap at pixel coordinates of the screenshot |
 | `sailfish_swipe` x1 y1 x2 y2 | `sfsim swipe X1 Y1 X2 Y2` | swipe or drag |
 | `sailfish_type` text | `sfsim type "text"` | type into the focused text field (US keyboard characters) |
 | `sailfish_paste` text | `sfsim paste "text"` | paste any text (accents, emoji, several lines) into the focused field |
-| `sailfish_key` name | `sfsim key ret` | press a key (`ret`, `esc`, `backspace`, `tab`, `up`, ...) |
+| `sailfish_key` keys | `sfsim key ret` | press a key (`ret`, `esc`, `backspace`, `tab`, `up`, ...) |
 | `sailfish_gesture` name | `sfsim gesture home` | `home`, `close-app` (quit the app, e.g. to test a restart), `back`, `pulley` (open the pull-down menu), `top-menu` |
 | `sailfish_rotate` | `sfsim rotate landscape` | turn the phone |
 | `sailfish_location` | `sfsim location helsinki` | set the GPS position apps see; `walk_kmh` / `sfsim location walk` moves the phone |
@@ -40,7 +40,7 @@ Do not say a feature works until a screenshot shows it.
 | `sailfish_battery` | `sfsim battery 15 charging` | battery level and charger (`charging`, `discharging`, `full`); no arguments: the state |
 | `sailfish_keyboard` | `sfsim keyboard on-screen` | show Sailfish's on-screen keyboard for text fields, or keep it hidden; no arguments: which |
 | `sailfish_clipboard` | `sfsim copy --print` | what the phone's clipboard holds (after testing your app's Copy) |
-| `sailfish_shell` cmd | `sfsim ssh 'cmd'` | run a shell command in the simulator |
+| `sailfish_shell` command | `sfsim ssh 'cmd'` | run a shell command in the simulator |
 | `sailfish_apps` / `sailfish_launch` | `sfsim apps`, `sfsim launch ID` | installed apps; start one |
 | `sailfish_status` | `sfsim status` | is the simulator running |
 | `sailfish_check` | `sfsim check` | Jolla's Harbour store validator on the built package |

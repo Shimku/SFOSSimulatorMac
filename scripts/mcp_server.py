@@ -240,6 +240,20 @@ ACTIONS = {"sailfish_tap", "sailfish_swipe", "sailfish_tap_text", "sailfish_type
            "sailfish_gesture", "sailfish_rotate", "sailfish_launch"}
 
 
+# argument names agents guess (or read in an older AGENTS.md) -> the real ones
+ALIASES = {"sailfish_tap_text": {"label": "text"}, "sailfish_key": {"key": "keys", "name": "keys"},
+           "sailfish_shell": {"cmd": "command"}, "sailfish_launch": {"id": "app", "app_id": "app"},
+           "sailfish_gesture": {"gesture": "name"}, "sailfish_icons": {"query": "filter"}}
+
+
+def with_aliases(name, a):
+    a = dict(a)
+    for wrong, right in ALIASES.get(name, {}).items():
+        if wrong in a and right not in a:
+            a[right] = a.pop(wrong)
+    return a
+
+
 def call(name, a):
     if name in ACTIONS and a.get("screenshot", True):
         proj = app_project()
@@ -268,7 +282,7 @@ def call(name, a):
         return text(out), rc != 0
     if name == "sailfish_tap_text":
         rc, out = sfsim("tap-text", a["text"])
-        out = out.replace("(sfsim tap X Y)", "(sailfish_tap x y)")
+        out = out.replace("(sfsim tap X Y)", "(sailfish_tap x y)").replace("(see: sfsim ui)", "(see sailfish_ui)")
         return after_action(a, out), rc != 0
     if name == "sailfish_type":
         rc, out = sfsim("type", a["text"])
@@ -401,7 +415,7 @@ def main():
                     send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "unknown tool: %s" % name}})
                     continue
                 try:
-                    content, is_error = call(name, params.get("arguments") or {})
+                    content, is_error = call(name, with_aliases(name, params.get("arguments") or {}))
                 except KeyError as e:
                     send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "%s needs the argument %s" % (name, e)}})
                     continue
