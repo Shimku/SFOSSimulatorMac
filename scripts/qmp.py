@@ -68,8 +68,19 @@ def main():
                 print(f"skipping {ch!r}: no US-keyboard key for it", file=sys.stderr); continue
             q.call('send-key', keys=[{'type': 'qcode', 'data': x} for x in k]); time.sleep(0.03)
     elif op == 'key':
+        # QEMU's names (qcodes), and the ones people type for them
+        alias = {'enter': 'ret', 'return': 'ret', 'escape': 'esc', 'space': 'spc', 'del': 'delete',
+                 'pageup': 'pgup', 'pagedown': 'pgdn', 'control': 'ctrl', 'option': 'alt', 'opt': 'alt',
+                 'cmd': 'meta_l', 'command': 'meta_l', 'super': 'meta_l', 'meta': 'meta_l', 'win': 'meta_l'}
         for k in a:
-            q.call('send-key', keys=[{'type': 'qcode', 'data': x} for x in k.split('+')]); time.sleep(0.05)
+            codes = [alias.get(x.lower(), x.lower()) for x in k.split('+')]
+            try:
+                q.call('send-key', keys=[{'type': 'qcode', 'data': x} for x in codes]); time.sleep(0.05)
+            except SystemExit as e:
+                if 'does not accept value' not in str(e):
+                    raise
+                raise SystemExit(f"unknown key {k!r}: try ret, esc, backspace, tab, spc, delete, up, down, left, right, "
+                                 "home, end, pgup, pgdn, f1-f12, a-z, 0-9, or combinations like ctrl+a, shift+tab")
     elif op == 'shot':
         out = os.path.abspath(a[0]); ppm = out[:-4] + '.ppm'
         q.call('screendump', filename=ppm)

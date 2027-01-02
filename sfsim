@@ -830,7 +830,10 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
     echo "screen: $(device_spec "$1" | cut -d' ' -f7-)$(running && echo '. Restart to apply: sfsim stop && sfsim start')"
     ;;
   apps) need_running; as_root "$GUEST apps" ;;
-  icons) need_running; as_user "$GUEST icons $*" ;;
+  icons)
+    need_running; out=$(as_user "$GUEST icons $*")
+    [ $# -gt 0 ] && ! printf '%s\n' "$out" | grep -q '^icon-' && die "no theme icon name contains: $* (sfsim icons alone lists them all)"
+    printf '%s\n' "$out" ;;
   launch) need_running; [ $# -eq 1 ] || die "usage: sfsim launch APP (see sfsim apps)"; as_root "$GUEST launch $1" ;;
   docs) need_running; [ $# -ge 1 ] || die "usage: sfsim docs WORDS"; as_user "$GUEST docs $(printf '%q ' "$@")" ;;
   doc) need_running; [ $# -eq 1 ] || die "usage: sfsim doc PAGE (from sfsim docs)"; as_user "$GUEST doc $(printf '%q' "$1")" ;;
