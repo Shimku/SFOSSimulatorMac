@@ -5,7 +5,7 @@
 #   sfsim start [--headless] [--cold]   resume where you left off (about 3 s) or boot (about 10 s)
 #                                   --headless: no window; --cold: boot fresh, dropping the saved phone
 #   sfsim stop [--shutdown]         save the phone for a quick resume (--shutdown: power it off)
-#   sfsim status | reset [--yes]    is it up? | wipe back to the clean image (asks first in a terminal)
+#   sfsim status | reset [--yes]    is it up (screen, internet, your apps)? | wipe back to the clean image (asks first)
 #
 # Your app
 #   sfsim new NAME [--cpp]          new project in ./NAME (QML + Python; --cpp for C++)
@@ -533,8 +533,29 @@ case "$cmd" in
     ;;
   status)
     if running; then
-      echo "running. ssh: sfsim ssh  (or ssh -p $PORT -i $KEY defaultuser@127.0.0.1)"
-      as_root 'uptime' 2>/dev/null || echo "(booting)"
+      now="" label=""   # the screen it runs with, and the one sfsim device has set since
+      for d in c2 c phone; do
+        if [ "$(device_spec $d | cut -d' ' -f1,2)" = "$(screen_wh)" ]; then now=$d; label=$(device_spec $d | cut -d' ' -f7-); fi
+      done
+      switch=""; if [ -n "$now" ] && [ "$now" != "$(device_name)" ]; then
+        switch="next start: $(device_spec "$(device_name)" | cut -d' ' -f7-) (sfsim stop && sfsim start)"; fi
+      # in one round trip: uptime, internet, keyboard, and your apps (open or not)
+      info=$(as_root "uptime | sed -n 's/.* up *\([^,]*\),.*/\1/p'
+        iptables -C OUTPUT -j sfsim-offline >/dev/null 2>&1 && echo off || echo on
+        test -f /etc/mce/60-sailfish-sim-keyboard.ini && echo shown || echo 'hidden (the Mac keyboard types)'
+        for a in \$(rpm -qa --qf '%{NAME}\n' 'harbour-*' | sort); do
+          if $GUEST running \$a >/dev/null 2>&1; then printf '%s (open) ' \$a; else printf '%s ' \$a; fi
+        done; echo" 2>/dev/null) || info=""
+      if [ -z "$info" ]; then echo "running (still starting: no answer over ssh yet)"
+      else
+        up=$(echo "$info" | sed -n 1p); net=$(echo "$info" | sed -n 2p); kb=$(echo "$info" | sed -n 3p)
+        apps=$(echo "$info" | sed -n 4p | sed 's/ *$//')
+        echo "running: ${label:-$(screen_wh | tr ' ' x)}, up $up"
+        [ -z "$switch" ] || echo "$switch"
+        echo "internet $net, on-screen keyboard $kb"
+        echo "your apps: ${apps:-none yet (sfsim new NAME, then sfsim run)}"
+      fi
+      echo "ssh: sfsim ssh  (or ssh -p $PORT -i $KEY defaultuser@127.0.0.1)"
     elif qb_saved "$DISK"; then echo "stopped and saved: sfsim start resumes it in about 3 s"
     elif [ -f "$BASE" ]; then echo "stopped: sfsim start boots it (about 10 s)"
     else echo "not set up yet: run $HERE/setup.sh"; fi

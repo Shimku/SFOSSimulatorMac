@@ -223,7 +223,7 @@ TOOLS = [
     {"name": "sailfish_phone_run",
      "description": "Build the app and install and launch it on a real Sailfish phone (paired earlier with `sfsim phone setup`).",
      "inputSchema": {"type": "object", "properties": dict(PROJ)}},
-    {"name": "sailfish_status", "description": "Is the simulator running? Starts nothing.",
+    {"name": "sailfish_status", "description": "Is the simulator running, with which screen; internet and on-screen keyboard on or off; which of your apps are installed and open. Starts nothing.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "sailfish_battery",
      "description": "The simulated battery: set its level (0-100) and whether it is charging, discharging or full, to test how the app reacts (low-battery modes, charging icons). No arguments: the current state.",
