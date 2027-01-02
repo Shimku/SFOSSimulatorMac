@@ -76,6 +76,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim shot screen.png` | screenshot |
 | `sfsim record` | record the screen to a .mov (`sfsim record clip.mov 10` for 10 s; Cmd+Shift+R in the window) |
 | `sfsim check` | Harbour validator |
+| `sfsim icon picture.png` | the launcher icon in the four sizes Harbour wants (PNG, JPEG or SVG) |
 | `sfsim uninstall harbour-my-app` | stop and remove an app and its data (`--keep-data` keeps the data) |
 | `sfsim keyboard` | show or hide the on-screen keyboard (Cmd+K; `status`: which it is) |
 | `sfsim paste "text"` | paste (empty: Mac clipboard) |
@@ -108,7 +109,7 @@ This builds the app in the simulator, copies it to the phone and opens it. Pair 
 sfsim check
 ```
 
-When it says **Ready for the Harbour store**, upload the `.rpm` from `RPMS/` at [harbour.jolla.com](https://harbour.jolla.com). Jolla reviews it.
+When it says **Ready for the Harbour store**, upload the `.rpm` from `RPMS/` at [harbour.jolla.com](https://harbour.jolla.com). Jolla reviews it. For each later upload, raise `Version:` in `rpm/*.spec`.
 
 ## Calls and SMS
 

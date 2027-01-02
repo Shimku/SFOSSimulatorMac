@@ -59,7 +59,7 @@ qml/sfsim/             simulator helper behind `sailfish_ui` (idle on phones; le
 python/app.py          backend logic in Python 3.11 (via PyOtherSide)
 @ID@.desktop           launcher entry (name, icon) and sandbox permissions ([X-Sailjail])
 rpm/@ID@.spec          packaging; add Requires: lines for extra system packages
-icons/                 launcher icon in 86, 108, 128 and 172 px
+icons/                 launcher icon in 86, 108, 128 and 172 px (`sfsim icon picture.png` makes all four)
 ```
 
 ## Rules that break the app

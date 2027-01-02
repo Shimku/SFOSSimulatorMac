@@ -17,6 +17,7 @@
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
 #   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
 #   sfsim uninstall APP [--keep-data]   remove an app of yours: stops it, removes it and its data
+#   sfsim icon IMAGE [DIR]          the app's launcher icon in the four sizes Harbour wants, from one picture
 #
 # Driving the phone (CLI and MCP)
 #   sfsim shot [FILE.png]           screenshot (the phone's pixels: 720x1600 on the C2)
@@ -670,6 +671,28 @@ if not sections:
       die "install failed (see above): not an RPM, or a dependency Jolla's repositories do not have?"
     ;;
 
+  icon)
+    [ $# -ge 1 ] || die "usage: sfsim icon IMAGE [DIR]   (a square PNG or JPEG, 172 px or more)"
+    img="$1"; [ -f "$img" ] || die "no such file: $img"
+    dir=$(project_dir "${2:-.}"); id=$(project_id "$dir")
+    info=$(sips -g pixelWidth -g pixelHeight -g format "$img" 2>/dev/null) || info=""
+    w=$(echo "$info" | awk '/pixelWidth/ {print int($2)}'); h=$(echo "$info" | awk '/pixelHeight/ {print int($2)}')
+    [ -n "$w" ] && [ -n "$h" ] && [ "$w" -gt 0 ] || die "macOS cannot read $img as a picture (PNG, JPEG, HEIC, TIFF or SVG)"
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; src="$img" vector=0
+    if echo "$info" | grep -q 'format: svg'; then   # drawn large first, so every size is sharp
+      vector=1; sips -s format png -Z 1024 "$img" --out "$tmp/drawn.png" >/dev/null || die "could not draw $img"
+      src="$tmp/drawn.png"; w=$(sips -g pixelWidth "$src" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$src" | awk '/pixelHeight/ {print $2}')
+    fi
+    side=$(( w < h ? w : h ))
+    sips -s format png -c "$side" "$side" "$src" --out "$tmp/square.png" >/dev/null   # the middle square
+    [ "$w" = "$h" ] || echo "note: $(basename "$img") is not square; its middle square is used"
+    [ $vector = 1 ] || [ "$side" -ge 172 ] || echo "note: ${side} px is smaller than the largest icon (172 px): it will look soft"
+    for s in 86 108 128 172; do
+      mkdir -p "$dir/icons/${s}x${s}"
+      sips -z $s $s "$tmp/square.png" --out "$dir/icons/${s}x${s}/$id.png" >/dev/null || die "could not write the ${s} px icon"
+    done
+    echo "icons/86x86, 108x108, 128x128 and 172x172/$id.png made from $(basename "$img"); sfsim run shows it on the home screen"
+    ;;
   uninstall)
     need_running; keep=0 app=""
     for a in "$@"; do
