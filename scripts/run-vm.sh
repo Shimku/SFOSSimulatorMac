@@ -34,7 +34,7 @@ else
   AUDIO="-audiodev none,id=snd0"
 fi
 exec qemu-system-aarch64 \
-  -name Sailfish -M virt -accel hvf -cpu host -smp 4 -m 3G \
+  -name Sailfish -M virt -accel hvf -cpu host -smp ${SFSIM_CPUS:-4} -m 3G \
   -kernel "$VM/Image" \
   -append "root=/dev/vda rw console=ttyAMA0 video=Virtual-1:$SCREEN loglevel=4 audit=0 $BATTERY $KARGS" \
   -drive if=virtio,format=qcow2,discard=unmap,file="$DISK" \

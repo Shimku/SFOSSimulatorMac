@@ -3,8 +3,8 @@
 ```
 macOS (Apple Silicon)
  ├─ Sailfish Simulator.app (Swift, built locally) ── VNC over a Unix socket ─┐
- ├─ sfsim CLI / sfsim mcp ── ssh, QMP ──────────────────────────────────────┤
- └─ QEMU (Homebrew), -M virt -accel hvf ◄──────────────────────────────────┘
+ ├─ sfsim CLI / sfsim mcp ── ssh, QMP ───────────────────────────────────────┤
+ └─ QEMU (Homebrew), -M virt -accel hvf, 4 to 8 CPUs ◄───────────────────────┘
      ├─ kernel: Linux 6.12 LTS, generic arm64, everything built in (no modules, no suspend)
      └─ rootfs: Jolla's aarch64 repos, installed with zypper --root from the SDK target
          ├─ graphics: Mesa llvmpipe (kms_swrast) + Qt eglfs_kms on virtio-gpu, no libhybris
@@ -70,6 +70,7 @@ macOS (Apple Silicon)
 - The clock: the guest RTC counts whole seconds and a resumed clock stopped at the save. `scripts/timesync.py` runs a short NTP-style exchange over one ssh session after every start, so the phone matches the Mac to a few ms.
 - By the phone's own clock, the last mount was seconds ago, which trips systemd's start limit after a few resumes: the mount unit has `StartLimitIntervalSec=0`, and `sfsim` runs `reset-failed` before mounting.
 - While saved, `user.qcow2` holds about 1 GB more. `sfsim stop --shutdown` powers off instead, `sfsim start --cold` drops the save, `SFSIM_QUICKBOOT=0` turns it off.
+- The phone gets as many CPUs as the Mac has performance cores, 4 to 8 (`SFSIM_CPUS=N` for another number). Graphics are drawn in software (llvmpipe), which uses all of them: an app opening animated at 35 frames a second on 4 CPUs, 44 on 8 and 46 on 10, at the same cost when idle.
 
 ## Notes
 

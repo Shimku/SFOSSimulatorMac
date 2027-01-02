@@ -51,7 +51,7 @@
 #
 # Other
 #   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
-#   sfsim selftest                  boot a throwaway copy, run 35 checks, write a report
+#   sfsim selftest                  boot a throwaway copy, run its 37 checks, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
 set -euo pipefail
@@ -60,6 +60,11 @@ SFSIM="$HERE/sfsim"
 VM="$HERE/work/vm"
 KEY="$HERE/work/keys/id_ed25519"
 PORT="${SFSIM_SSH_PORT:-2223}"
+# The phone's CPUs: the Mac's performance cores, 4 to 8. Its graphics are drawn in software
+# (llvmpipe) on all of them: an app opening animated at 35 frames a second on 4, 44 on 8 and 46
+# on 10, at the same cost when idle. SFSIM_CPUS chooses another number.
+default_cpus() { local n; n=$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo 4); [ "$n" -ge 4 ] 2>/dev/null || n=4; [ "$n" -le 8 ] || n=8; echo "$n"; }
+export SFSIM_CPUS="${SFSIM_CPUS:-$(default_cpus)}"
 BASE="$VM/sailfish.qcow2"
 DISK="$VM/user.qcow2"
 SOCK="/tmp/sfsim-$(id -u)"
@@ -158,12 +163,12 @@ stop_vm() { # [--shutdown]: power off instead of saving the phone for a quick re
 # --- quick boot: `stop` saves the running phone (RAM and disk) inside its qcow2, `start` resumes it ---
 # A save is used once: resuming consumes it, so after a crash the next start boots the disk as it
 # is, like a phone after a power cut. Anything that would not match (screen, QEMU, kernel, image,
-# sound, run-vm.sh) boots fresh. SFSIM_QUICKBOOT=0 turns it off.
+# sound, CPUs, run-vm.sh) boots fresh. SFSIM_QUICKBOOT=0 turns it off.
 QB_TAG=sfsim-quickboot
 qb_file() { echo "${1%.qcow2}.quickboot"; }   # DISK -> marker: what the saved phone was made with
 qb_id() {
   local spec; spec=$(device_spec "$(device_name)") || spec=$(device_spec c2)
-  echo "qemu $(stat -L -f %m "$(command -v qemu-system-aarch64)") | $(stat -f %m "$VM/Image") $(stat -f %m "$BASE") | $(echo "$spec" | cut -d' ' -f1-4) | audio=${SFSIM_AUDIO:-1} | $(md5 -q "$HERE/scripts/run-vm.sh")"
+  echo "qemu $(stat -L -f %m "$(command -v qemu-system-aarch64)") | $(stat -f %m "$VM/Image") $(stat -f %m "$BASE") | $(echo "$spec" | cut -d' ' -f1-4) | audio=${SFSIM_AUDIO:-1} | cpus=$SFSIM_CPUS | $(md5 -q "$HERE/scripts/run-vm.sh")"
 }
 qb_has_snapshot() { qemu-img snapshot -U -l "$1" 2>/dev/null | grep -qw "$QB_TAG"; }
 qb_saved() { # DISK: holds a saved phone this setup can resume

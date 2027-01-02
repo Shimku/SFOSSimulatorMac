@@ -28,7 +28,7 @@ Jolla's SDK emulator is an x86 VirtualBox image and does not run on Apple Silico
 ```sh
 git clone https://github.com/Shimku/SFOSSimulatorMac.git && cd SFOSSimulatorMac
 ./setup.sh                 # once: about 12 minutes, builds everything on your Mac
-sfsim selftest             # about a minute, should say 35 passed, 0 failed
+sfsim selftest             # about a minute, should say 37 passed, 0 failed
 sfsim new "My App"
 cd my-app && sfsim run
 ```
