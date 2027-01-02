@@ -41,6 +41,11 @@ sfsim run
 | GPS | Device > Location |
 | Screen | Device > Screen: Jolla C2, Jolla C, Jolla Phone 2026 |
 | Run again | Cmd+R |
+| Open another project | File > Open Project (Cmd+O) |
+| Install an RPM | File > Install App (Cmd+I) |
+| App log | File > App Log (Cmd+Shift+L) |
+| Unlock the lock screen | Device > Unlock (Cmd+Shift+U) |
+| Window size | View: Actual Size, Zoom In, Zoom Out (Cmd+0, Cmd++, Cmd+-) |
 
 New projects use `org.example` as the organisation in their data folder. To use your own, run `SFSIM_ORG=com.yourname sfsim new "My App"`.
 

@@ -171,7 +171,7 @@ if [ -z "${SFSIM_NO_LINK:-}" ] && ln -sf "$HERE/sfsim" "$(brew --prefix)/bin/sfs
 cat <<EOF
 
 Next:
-  sfsim selftest          about 1 minute
+  sfsim selftest          about 2 minutes
   sfsim new "My App"      then: cd my-app && sfsim run
 EOF
 if [ -n "$app" ] && [ -d "$app" ]; then echo "  Sailfish Simulator      $(dirname "$app")"; fi
