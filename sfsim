@@ -152,7 +152,7 @@ start_vm() { # DISK [run-vm.sh options...]
   local sync=$!
   # and keeps it there, also after the Mac has slept (scripts/clockkeeper.sh)
   keeper_stop
-  local qpid; qpid=$(pgrep -f "^qemu-system-aarch64 -name Sailfish " | head -1)
+  local qpid; qpid=$(pgrep -f "^qemu-system-aarch64 -name Sailfish " | head -1) || true
   if [ -n "$qpid" ]; then
     nohup "$HERE/scripts/clockkeeper.sh" "$qpid" ssh "${SSHOPTS[@]}" root@127.0.0.1 >/dev/null 2>&1 &
     echo $! > "$SOCK/clockkeeper.pid"; disown $! 2>/dev/null || true   # no "Terminated" line when this shell stops it
@@ -477,7 +477,7 @@ gesture() {
   case "${1:-}" in
     home)      uiswipe 1.0 0.5 0.28 0.5 250 ;;     # in from the right edge
     close-app) # Sailfish 4+ closes apps from their cover, not with a gesture: stop the app you are working on
-               local id=""; [ -f "$SOCK/last-project" ] && id=$(project_id "$(cat "$SOCK/last-project")" 2>/dev/null)
+               local id=""; [ -f "$SOCK/last-project" ] && id=$(project_id "$(cat "$SOCK/last-project")" 2>/dev/null) || id=""
                if [ -n "$id" ]; then as_root "$GUEST stop $id"; echo "closed $id"; else uiswipe 1.0 0.5 0.28 0.5 250; fi ;;
     top-menu)  uiswipe 0.5 0.0 0.5 0.7 300 ;;      # down from the top edge: quick settings
     back)      uiswipe 0.17 0.5 0.92 0.5 300 ;;    # drag the page to the right
