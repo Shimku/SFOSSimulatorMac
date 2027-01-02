@@ -12,7 +12,7 @@
 #   sfsim run [DIR]                 check, build, install and launch the app in DIR (default .)
 #   sfsim build [DIR]               build and install without launching
 #   sfsim watch [DIR]               saving a file in qml/ or python/ restarts the app (in src/: rebuilds it)
-#   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following)
+#   sfsim logs [-f] [DIR|APP]       the app's log since launch (-f: keep following, also when it starts again)
 #   sfsim lint [DIR]                check QML for syntax Sailfish's Qt 5.6 does not support
 #   sfsim check [DIR]               run Jolla's Harbour store validator on the app's RPM
 #   sfsim deploy FILE.rpm...        install any RPM (dependencies come from Jolla's repos)
@@ -574,7 +574,20 @@ case "$cmd" in
     ;;
   logs)
     need_running
-    if [ "${1:-}" = "-f" ]; then shift; id=$(app_arg "${1:-}"); as_root "$GUEST follow $id"
+    if [ "${1:-}" = "-f" ]; then
+      shift; id=$(app_arg "${1:-}")
+      # Follows the app across launches (sfsim run, watch, launch, the window's Run: each writes
+      # "TIME PID..." to /tmp/sfsim-launch-ID once the app runs), and ends with this ssh session,
+      # which the guest would otherwise only notice at its next line. exec: stopping sfsim stops ssh.
+      exec ssh "${SSHOPTS[@]}" root@127.0.0.1 "s=/tmp/sfsim-launch-$id; up=\$PPID
+        relaunched() { n=\$(cat \$s 2>/dev/null); [ \"\$n\" != \"\$cur\" ] && [ \"\${n#* }\" != \"\$n\" ]; }
+        while :; do
+          cur=\$(cat \$s 2>/dev/null); $GUEST follow $id & p=\$!
+          while [ -e /proc/\$up ] && kill -0 \$p 2>/dev/null && ! relaunched; do sleep 1; done
+          pkill -P \$p 2>/dev/null; kill \$p 2>/dev/null; wait \$p 2>/dev/null
+          [ -e /proc/\$up ] && relaunched || exit 0
+          echo '--- $id started again ---'
+        done"
     else id=$(app_arg "${1:-}"); as_root "$GUEST logs $id ${2:-200}"; fi
     ;;
   watch)

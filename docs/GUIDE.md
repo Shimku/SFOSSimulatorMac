@@ -70,7 +70,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 |---|---|
 | `sfsim run` | build, install, launch |
 | `sfsim watch` | reload on save (a C++ file in `src/` rebuilds), showing any error the app then logs |
-| `sfsim logs -f` | app log |
+| `sfsim logs -f` | app log, live (it carries on when the app starts again) |
 | `sfsim docs pulldownmenu` | search the Silica docs |
 | `sfsim ui` | what is on screen (switches with `[on]` or `[off]`) |
 | `sfsim shot screen.png` | screenshot |
