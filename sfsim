@@ -121,7 +121,7 @@ start_vm() { # DISK [run-vm.sh options...]
   local p who
   for p in "$PORT" 10234; do
     nc -z -w1 127.0.0.1 "$p" 2>/dev/null || continue
-    who=$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}')
+    who=$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null | awk 'NR==2 {print $1}') || true   # another user's: lsof cannot say
     die "port $p, which the simulator needs, is taken by another program${who:+ ($who)}; stop it and start again"
   done
   local spec; spec=$(device_spec "$(device_name)") || spec=$(device_spec c2)
@@ -161,7 +161,7 @@ start_vm() { # DISK [run-vm.sh options...]
   local jconf=/etc/systemd/journald.conf.d/50-sailfish-sim.conf
   fix="$fix [ -f $jconf ] || { mkdir -p ${jconf%/*} && printf '[Journal]\nRuntimeMaxUse=32M\n' > $jconf && systemctl restart systemd-journald; };"
   local tz gtz; tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')
-  gtz=$(as_root "$fix mcetool --set-tklock-mode=unlocked >/dev/null 2>&1; readlink -f /etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||')
+  gtz=$(as_root "$fix mcetool --set-tklock-mode=unlocked >/dev/null 2>&1; readlink -f /etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||') || true
   wait $sync || true
   if [ -n "$tz" ] && [ "$gtz" != "$tz" ]; then
     as_user "timedclient-qt5 --set-info=timeNitz --set-info=timezoneManual=$tz" >/dev/null 2>&1 || true
