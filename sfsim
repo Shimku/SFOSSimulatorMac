@@ -563,9 +563,21 @@ case "$cmd" in
     as_root "$GUEST approve $id" >/dev/null 2>&1 || true   # accept its sandbox permissions, as a user would
     echo "==> launching $id"
     as_root "$GUEST launch $id"
-    sleep 3
-    log=$(as_root "$GUEST logs $id 60" 2>/dev/null || true)
+    # its first lines: read until the log has been quiet for about a second (a broken app's errors
+    # are in within a fifth of a second of the launch), at most about four; and whether it still runs
+    log=$(as_root "prev=; same=0; n=0; gone=0
+      while :; do
+        cur=\$($GUEST logs $id 60 2>/dev/null); n=\$((n + 1))
+        if [ \"\$cur\" = \"\$prev\" ]; then same=\$((same + 1)); else same=0; prev=\$cur; fi
+        if $GUEST running $id >/dev/null 2>&1; then gone=0; else gone=1; [ \$n -ge 2 ] && break; fi
+        { [ \$same -ge 3 ] || [ \$n -ge 10 ]; } && break
+        sleep 0.2
+      done
+      printf '%s\\n' \"\$prev\"; [ \$gone = 0 ] || echo SFSIM-APP-GONE" 2>/dev/null || true)
+    gone=0; case "$log" in *SFSIM-APP-GONE*) gone=1; log=$(printf '%s\n' "$log" | grep -v '^SFSIM-APP-GONE$' || true) ;; esac
+    log=$(printf '%s\n' "$log" | sed '/./,$!d')   # no blank lines before it
     if [ -n "$log" ]; then echo "==> app log (sfsim logs for more)"; echo "$log"; fi
+    if [ $gone = 1 ]; then echo "sfsim: $id is not running any more: it quit or crashed (its log is above)" >&2; exit 2; fi
     if echo "$log" | grep -qE "$APP_ERRORS"; then
       echo "sfsim: the app logged errors (above)" >&2; exit 2
     fi
