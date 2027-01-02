@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Set the simulator's clock to the Mac's, to within a few milliseconds.
-  timesync.py SSH_COMMAND...      e.g. timesync.py ssh -p 2223 -i KEY root@127.0.0.1
+  timesync.py [--if-off SECONDS | --measure] SSH_COMMAND...   e.g. timesync.py ssh -p 2223 -i KEY root@127.0.0.1
+  --if-off S: set it only when it is off by more than S seconds (quiet otherwise)
+  --measure:  only say how far off it is
 
 The guest RTC only counts whole seconds, and a resumed phone's clock stopped when it was saved.
 This runs a small Python loop in the guest (as root) over one ssh session and does an NTP-style
@@ -22,10 +24,16 @@ for line in sys.stdin:
 
 
 def main():
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    limit, measure = None, False
+    if args[:1] == ["--if-off"]:
+        limit, args = float(args[1]), args[2:]
+    elif args[:1] == ["--measure"]:
+        measure, args = True, args[1:]
+    if not args:
         sys.exit(__doc__)
     code = base64.b64encode(GUEST.encode()).decode()
-    cmd = sys.argv[1:] + ["python3 -u -c 'exec(__import__(\"base64\").b64decode(\"%s\"))'" % code]
+    cmd = args + ["python3 -u -c 'exec(__import__(\"base64\").b64decode(\"%s\"))'" % code]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     best = None
     for _ in range(8):
@@ -38,6 +46,11 @@ def main():
         rtt, off = t1 - t0, float(line) - (t0 + t1) / 2
         if best is None or rtt < best[0]:
             best = (rtt, off)
+    if measure or (limit is not None and abs(best[1]) <= limit):
+        p.stdin.close(); p.wait(timeout=5)
+        if measure:
+            print("off by %+.3f s (round trip %.1f ms)" % (best[1], best[0] * 1000))
+        return
     p.stdin.write("set %.6f\n" % -best[1]); p.stdin.flush()
     ok = p.stdout.readline().strip() == "ok"
     p.stdin.close(); p.wait(timeout=5)

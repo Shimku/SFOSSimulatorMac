@@ -51,7 +51,7 @@
 #
 # Other
 #   sfsim mcp                       MCP server (Claude Code, Cursor, Codex)
-#   sfsim selftest                  boot a throwaway copy, run its 37 checks, write a report
+#   sfsim selftest                  boot a throwaway copy, run its 38 checks, write a report
 #
 # ~/SailfishShare on the Mac is /home/defaultuser/Shared in the simulator.
 set -euo pipefail
@@ -146,6 +146,13 @@ start_vm() { # DISK [run-vm.sh options...]
   # lock screen, and read the timezone to follow the Mac's.
   python3 "$HERE/scripts/timesync.py" ssh "${SSHOPTS[@]}" root@127.0.0.1 >/dev/null 2>&1 &
   local sync=$!
+  # and keeps it there, also after the Mac has slept (scripts/clockkeeper.sh)
+  keeper_stop
+  local qpid; qpid=$(pgrep -f "^qemu-system-aarch64 -name Sailfish " | head -1)
+  if [ -n "$qpid" ]; then
+    nohup "$HERE/scripts/clockkeeper.sh" "$qpid" ssh "${SSHOPTS[@]}" root@127.0.0.1 >/dev/null 2>&1 &
+    echo $! > "$SOCK/clockkeeper.pid"
+  fi
   local fix=""; [ $resumed = 1 ] && fix="systemctl reset-failed home-defaultuser-Shared.mount; systemctl start home-defaultuser-Shared.mount;"
   local tz gtz; tz=$(readlink /etc/localtime | sed 's|.*/zoneinfo/||')
   gtz=$(as_root "$fix mcetool --set-tklock-mode=unlocked >/dev/null 2>&1; readlink -f /etc/localtime" 2>/dev/null | sed 's|.*/zoneinfo/||')
@@ -160,7 +167,11 @@ start_vm() { # DISK [run-vm.sh options...]
 qb_stale() { # the running phone was started with another screen (or QEMU, or image) than the setup has now
   [ -f "$SOCK/quickboot-id" ] && [ "$(cat "$SOCK/quickboot-id")" != "$(qb_id)" ]
 }
+keeper_stop() { # the clock keeper of a phone that has stopped (or is about to)
+  [ -f "$SOCK/clockkeeper.pid" ] && kill "$(cat "$SOCK/clockkeeper.pid")" 2>/dev/null; rm -f "$SOCK/clockkeeper.pid"; true
+}
 stop_vm() { # [--shutdown]: power off instead of saving the phone for a quick resume
+  keeper_stop
   running || return 0
   # a save the next start could not resume (`sfsim device` since it started) is not made
   [ "${1:-}" != --shutdown ] && ! qb_stale && qb_save && return 0
@@ -783,6 +794,9 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       echo "resume (quick boot): $(python3 -c "import time; print('%.1f' % (time.time() - $t2))") s"
       check "quick boot: resumed, not rebooted" "as_root 'grep -q sfsim-quickboot /run/sfsim-selftest-mark'"
       check "quick boot: clock matches the Mac" "python3 '$HERE/scripts/timesync.py' ssh \"\${SSHOPTS[@]}\" root@127.0.0.1 | grep -qE 'corrected [+-]0\.0[0-4]'"
+      # the phone's clock stands still while QEMU pauses (and while the Mac sleeps); the keeper catches it up
+      qmp cmd '{"cmd":"stop"}' >/dev/null 2>&1; sleep 5; qmp cmd '{"cmd":"cont"}' >/dev/null 2>&1; sleep 25
+      check "clock catches up after a pause"   "python3 '$HERE/scripts/timesync.py' --measure ssh \"\${SSHOPTS[@]}\" root@127.0.0.1 | grep -qE 'off by [+-]0\.[0-4]'"
       check "quick boot: shared folder back"   "as_root 'mountpoint -q /home/defaultuser/Shared'"
       check "quick boot: network"              "as_root 'curl -sfI https://releases.jolla.com/ -o /dev/null'"
       check "quick boot: mobile network"       "st_net_sms 'sfsim selftest SMS after resume'"
