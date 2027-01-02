@@ -78,6 +78,7 @@ You can also edit `qml/pages/MainPage.qml` and `python/app.py` yourself. `sfsim 
 | `sfsim signal 20` | signal strength in % |
 | `sfsim network roaming` | `home`, `roaming`, `searching`, `denied`, `none`; no argument: the state |
 | `sfsim sim out` | take the SIM out (`in` puts it back) |
+| `sfsim internet off` | no internet: the phone stays connected, but nothing beyond it answers, to see how your app copes offline (`on`; no argument: the state; a resumed phone stays offline, a fresh boot is online) |
 | `sfsim battery 15 charging` | battery level and charger (`discharging`, `full`); no argument: the state |
 | `sfsim device c` | Jolla C (`c2`, `c`, `phone`); restart after |
 | `sfsim stop` / `sfsim start` | stop saves the phone, start resumes it in about 3 s (`--cold`: boot fresh) |

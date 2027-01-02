@@ -41,6 +41,7 @@
 #   sfsim sms NUMBER "text"         incoming SMS
 #   sfsim signal 0-100 | sim in|out | ussd "text"
 #   sfsim network [home|roaming|searching|denied|none [OPERATOR]]   no argument: show the state
+#   sfsim internet [on|off]         the phone's internet (off: connected, but nothing beyond it answers)
 #   Calls you dial ring for 3 s, then answer. Dial 155 for busy, 199 to be called back.
 #
 # Real phone
@@ -601,6 +602,31 @@ if hit: print(hit["x"], hit["y"])' "$*")
     # arguments as a JSON list on stdin, so any text (an SMS) arrives as it is
     python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "$@" | as_root "$GUEST net -"
     ;;
+  internet)
+    need_running
+    # Off, the phone keeps its network but reaches nothing beyond itself, like Wi-Fi with no
+    # internet behind it: every connection is refused at once, open ones too (a stream stops), on
+    # IPv4 and IPv6. Only its ssh server answers (port 22: every sfsim command goes through it).
+    # The phone's own firewall rules, in RAM: a resumed phone keeps them, a fresh boot is online.
+    case "${1:-}" in
+      off) as_root 'for t in iptables ip6tables; do
+               $t -N sfsim-offline 2>/dev/null; $t -F sfsim-offline
+               $t -A sfsim-offline -o lo -j RETURN
+               [ $t = iptables ] && $t -A sfsim-offline -p tcp --sport 22 -j RETURN
+               $t -A sfsim-offline -p tcp -j REJECT --reject-with tcp-reset
+               $t -A sfsim-offline -j REJECT
+               $t -C OUTPUT -j sfsim-offline 2>/dev/null || $t -I OUTPUT 1 -j sfsim-offline
+             done' || die "could not turn the internet off"
+           echo "internet off: the phone is connected, but nothing beyond it answers (sfsim internet on)" ;;
+      on)  as_root 'for t in iptables ip6tables; do
+               while $t -D OUTPUT -j sfsim-offline 2>/dev/null; do :; done
+               $t -F sfsim-offline 2>/dev/null; $t -X sfsim-offline 2>/dev/null
+             done; true'
+           echo "internet on" ;;
+      "")  if as_root 'iptables -C OUTPUT -j sfsim-offline' >/dev/null 2>&1; then echo "internet: off"; else echo "internet: on"; fi ;;
+      *)   die "usage: sfsim internet [on|off]" ;;
+    esac
+    ;;
   paste)
     need_running
     text="${*:-$(pbpaste)}"; [ -n "$text" ] || die "nothing to paste (the Mac clipboard is empty)"
@@ -682,6 +708,8 @@ print("arrived")' "$la" "$lo" "$al" "$1" "$2" "${3:-20}" "${4:-5}" "$SFSIM"
       check "touchscreen present"            "as_root 'grep -q \"sailfish-sim touchscreen\" /proc/bus/input/devices'"
       check "accelerometer present"          "as_root 'grep -q \"sailfish-sim accelerometer\" /proc/bus/input/devices'"
       check "network (Jolla repo reachable)" "as_root 'curl -sfI https://releases.jolla.com/ -o /dev/null'"
+      check "internet off, ssh still on"     "'$SFSIM' internet off >/dev/null && ! as_root 'curl -sfI -m 5 https://1.1.1.1/ -o /dev/null' && '$SFSIM' internet | grep -q off"
+      check "internet on again"              "'$SFSIM' internet on >/dev/null && as_root 'curl -sfI -m 20 https://releases.jolla.com/ -o /dev/null'"
       check "clock matches the Mac (50 ms)"  "python3 '$HERE/scripts/timesync.py' ssh \"\${SSHOPTS[@]}\" root@127.0.0.1 | grep -qE 'corrected [+-]0\.0[0-4]'"
       check "Jolla repos usable (zypper)"    "as_root 'zypper -n ref'"
       check "shared folder mounted"          "as_root 'mountpoint -q /home/defaultuser/Shared'"

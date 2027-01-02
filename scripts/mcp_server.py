@@ -120,13 +120,14 @@ TOOLS = [
      "inputSchema": {"type": "object", "required": ["number", "text"],
                      "properties": {"number": {"type": "string"}, "text": {"type": "string"}}}},
     {"name": "sailfish_network",
-     "description": "The simulated mobile network and SIM: signal strength, registration (home, roaming, searching, denied, none), operator name, SIM in or out, a network (USSD) message. No arguments: the current state.",
+     "description": "The simulated mobile network and SIM: signal strength, registration (home, roaming, searching, denied, none), operator name, SIM in or out, a network (USSD) message; and the phone's internet on or off (off: still connected, but nothing beyond the phone answers, to test how an app copes offline). No arguments: the current state.",
      "inputSchema": {"type": "object", "properties": {
          "signal": {"type": "integer", "minimum": 0, "maximum": 100},
          "registration": {"type": "string", "enum": ["home", "roaming", "searching", "denied", "none"]},
          "operator": {"type": "string", "description": "operator name (with registration)"},
          "sim": {"type": "string", "enum": ["in", "out"]},
-         "ussd": {"type": "string", "description": "a network message shown as a Service message"}}}},
+         "ussd": {"type": "string", "description": "a network message shown as a Service message"},
+         "internet": {"type": "string", "enum": ["on", "off"]}}}},
     {"name": "sailfish_key",
      "description": "Press keys: ret, esc, backspace, delete, tab, up, down, left, right, home, end, or chords like ctrl+a. Several keys separated by spaces.",
      "inputSchema": {"type": "object", "required": ["keys"], "properties": {"keys": {"type": "string"}, **SHOT}}},
@@ -214,7 +215,8 @@ def call(name, a):
         if a.get("registration"): steps.append(("network", a["registration"]) + ((a["operator"],) if a.get("operator") else ()))
         if a.get("signal") is not None: steps.append(("signal", str(a["signal"])))
         if a.get("ussd"): steps.append(("ussd", a["ussd"]))
-        for st in steps or [("network",)]:
+        if a.get("internet"): steps.append(("internet", a["internet"]))
+        for st in steps or [("network",), ("internet",)]:
             rc, out = sfsim(*st)
             outs.append(out.strip()); failed = failed or rc != 0
         return text("\n".join(outs)), failed

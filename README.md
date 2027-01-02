@@ -39,7 +39,7 @@ cd my-app && sfsim run
 
 The Jolla Store works: sign in with your Jolla account in Settings > Accounts, then open Store.
 
-Phone and Messages work on a simulated SIM and network. `sfsim call` rings the phone, `sfsim sms +447700900123 "hi"` sends it an SMS, and calls you dial ring for 3 s, then answer. `sfsim signal`, `sfsim network` and `sfsim sim out` change the signal, the registration and the SIM.
+Phone and Messages work on a simulated SIM and network. `sfsim call` rings the phone, `sfsim sms +447700900123 "hi"` sends it an SMS, and calls you dial ring for 3 s, then answer. `sfsim signal`, `sfsim network` and `sfsim sim out` change the signal, the registration and the SIM. `sfsim internet off` takes the internet away (the phone stays connected, but nothing beyond it answers), to see how an app copes offline.
 
 ## How it works
 
