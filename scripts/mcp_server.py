@@ -331,10 +331,14 @@ def main():
             elif method == "tools/list":
                 result = {"tools": TOOLS}
             elif method == "tools/call":
+                name = params.get("name")
+                if name not in {t["name"] for t in TOOLS}:
+                    send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "unknown tool: %s" % name}})
+                    continue
                 try:
-                    content, is_error = call(params["name"], params.get("arguments") or {})
+                    content, is_error = call(name, params.get("arguments") or {})
                 except KeyError as e:
-                    send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "unknown tool or missing argument: %s" % e}})
+                    send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "%s needs the argument %s" % (name, e)}})
                     continue
                 result = {"content": content, "isError": bool(is_error)}
             else:

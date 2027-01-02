@@ -159,6 +159,7 @@ if [ $KEEP = 0 ]; then
 fi
 
 step "Building the Sailfish Simulator app"
+app=""
 if command -v swiftc >/dev/null 2>&1; then
   app=$("$HERE/scripts/build-app.sh" ${SFSIM_APP_DIR:+"$SFSIM_APP_DIR"} | tail -1) && echo "installed $app"
 else
@@ -172,5 +173,5 @@ cat <<EOF
 Next:
   sfsim selftest          about 1 minute
   sfsim new "My App"      then: cd my-app && sfsim run
-  Sailfish Simulator      ~/Applications
 EOF
+if [ -n "$app" ] && [ -d "$app" ]; then echo "  Sailfish Simulator      $(dirname "$app")"; fi
